@@ -22,7 +22,7 @@ button{font-family:inherit}
 #brand{display:flex;align-items:center;gap:9px;padding:2px 8px 18px}
 #brand .dot{width:8px;height:8px;border-radius:50%;background:var(--acc);
   box-shadow:0 0 12px rgba(94,234,212,.55)}
-#brand .t{font-size:12.5px;letter-spacing:.32em;color:#c9d6de}
+#brand .t{font-size:12.5px;letter-spacing:.10em;color:#c9d6de}
 .nav{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:9px;
   color:var(--dim);font-size:12.5px;cursor:pointer;transition:.15s;user-select:none}
 .nav:hover{background:#12161b;color:#cfdae2}
@@ -233,7 +233,7 @@ body.searching #results{display:block}
 <body>
 
 <aside id="side">
-  <div id="brand"><span class="dot"></span><span class="t">RADAR</span></div>
+  <div id="brand"><span class="dot"></span><span class="t">magnet.ai</span></div>
   <div id="nav"></div>
   <div id="sideFoot"><b>·</b> 已收录 <span id="stat">0</span> 个资源<br>
     <b>·</b> 来源 BT 索引器<br><b>·</b> <span id="built">—</span></div>
@@ -346,7 +346,7 @@ function render(){
             <span class="prog"></span></div>
         </div>
         <div class="bright"><div class="r1"></div><div class="r2"></div><div class="r3"></div>
-          <div class="lbl">RADAR PICKS</div></div>
+          <div class="lbl">PICKS</div></div>
       </div>
       <div class="two">
         <div class="ecard"><div class="txt"><div class="k">顺手一个</div>
@@ -409,7 +409,7 @@ async function aiInstall(label){
   if(!scan.ok){
     body.innerHTML=`<h3>${esc(label)}</h3><div class="sub">没找到已下载的文件</div>
       <div class="warn">${esc(scan.why||'')}<br>先把种子下完，或者告诉我文件夹路径。<br>
-      如果提示 Operation not permitted：系统设置 → 隐私与安全性 → 文件与文件夹 → 给 Radar 勾上「下载文件夹」。</div>`;
+      如果提示 Operation not permitted：系统设置 → 隐私与安全性 → 文件与文件夹 → 给 magnet.ai 勾上「下载文件夹」。</div>`;
     return;
   }
   body.innerHTML=`<h3>${esc(label)}</h3><div class="sub">${esc(scan.dir)}<br>AI 正进文件夹里翻（读说明、开 dmg、看 pkg 里有什么）…几十秒</div>`;
@@ -501,7 +501,7 @@ async function ask(text){
   if(first) feed.innerHTML='';
   feed.insertAdjacentHTML('beforeend',`<div class="msg user"><div class="bubble">${esc(text)}</div></div>`);
   const d=document.createElement('div');
-  d.innerHTML=`<div class="who">RADAR</div><div class="steps">
+  d.innerHTML=`<div class="who">magnet.ai</div><div class="steps">
       <div class="step" data-s="1"><span class="dot"></span>理解你的意思<span class="k"></span></div>
       <div class="step" data-s="2"><span class="dot"></span>在索引里翻<span class="k"></span></div>
       <div class="step" data-s="3"><span class="dot"></span>挑出能用的<span class="k"></span></div>

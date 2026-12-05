@@ -430,7 +430,7 @@ def plan(label, path, cfg, ai):
     if not pr["files"]:
         return {"ok": False, "why": "这个文件夹里一个文件都看不到（权限或路径不对）",
                 "bottle": "Apps", "kind": "software", "dir": path, "files": [],
-                "steps": [], "warnings": ["macOS 隐私设置 → 文件与文件夹，让 Radar 能访问「下载文件夹」，然后重试"],
+                "steps": [], "warnings": ["macOS 隐私设置 → 文件与文件夹，让 magnet.ai 能访问「下载文件夹」，然后重试"],
                 "readme": "", "structure": "读不到文件，不给方案（不猜）", "source": "本地硬查", "key": "empty"}
     key = kind_key(pr)
     learned = _learn_load().get(key)

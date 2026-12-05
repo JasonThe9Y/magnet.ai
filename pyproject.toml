@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "magnet-ai"
-version = "0.3.0"
+version = "0.3.1"
 description = "BT/magnet search and one-click installer for macOS: one sentence in, one magnet out; a downloaded folder in, step-by-step install out."
 readme = "README.md"
 requires-python = ">=3.9"

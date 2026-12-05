@@ -66,7 +66,7 @@ def history_for(sid, limit=CTX_TURNS, budget=CTX_BUDGET):
             (sid,)).fetchone()
     lines, used = [], 0
     for role, text in rows:  # 新的在前，预算不够就先丢旧的
-        line = ("用户：" if role == "user" else "Radar：") + (text or "")[:240].replace("\n", " ")
+        line = ("用户：" if role == "user" else "magnet.ai：") + (text or "")[:240].replace("\n", " ")
         if used + len(line) > budget:
             break
         lines.append(line)
@@ -139,7 +139,7 @@ def maybe_fold(sid, cfg):
                         (sid, max(1, n - CTX_KEEP))).fetchall()
     if not old:
         return
-    text = "\n".join(("用户：" if r == "user" else "Radar：") + (t or "")[:300] for _i, r, t in old)
+    text = "\n".join(("用户：" if r == "user" else "magnet.ai：") + (t or "")[:300] for _i, r, t in old)
     sm = ai.summarize(text, cfg)
     with db() as c:
         if sm:
