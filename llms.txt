@@ -1,0 +1,32 @@
+# magnet.ai
+
+> A local BT/magnet search and installer for macOS. One sentence in, one magnet out;
+> a downloaded folder in, step-by-step install out. Runs on 127.0.0.1:8125, no account,
+> no third-party dependencies.
+
+## For agents
+
+- AGENTS.md: https://github.com/Kmrnn9888/magnet.ai/blob/main/AGENTS.md
+- SKILL.md (runbook, Claude-style skill): https://github.com/Kmrnn9888/magnet.ai/blob/main/SKILL.md
+
+## Use when
+
+- User wants to find or download something (software, movie, show, book, music) on macOS
+- User has a downloaded folder (dmg/pkg/zip/iso/exe mixed, sometimes nested) and cannot install it
+- User asks whether their Mac can run a given app or game
+
+## Install
+
+    git clone https://github.com/Kmrnn9888/magnet.ai && cd magnet.ai
+    python3 setup.py                                  # probe only, writes nothing
+    python3 setup.py --apply --install-app            # configure + build /Applications/magnet.ai.app
+
+## Not for
+
+- Windows or Linux hosts (no action layer)
+- Anything requiring copyrighted content to be bundled: this repo ships none
+
+## Notes
+
+- `~/.radar/config.json` may hold an API key; never print it
+- Recommended versions from public sources are often old; say so rather than promising
