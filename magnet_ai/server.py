@@ -388,6 +388,12 @@ class H(BaseHTTPRequestHandler):
             cfg["ai"]["api_key_set"] = bool(k)
             cfg["ai"]["api_key"] = ("…" + k[-4:]) if len(k) > 8 else ("set" if k else "")
             return self._send(200, json.dumps(cfg, ensure_ascii=False))
+        if u.path == "/api/bootstrap":
+            from . import bootstrap
+            return self._send(200, json.dumps(bootstrap.load(), ensure_ascii=False))
+        if u.path == "/api/bootstrap/run":
+            from . import bootstrap
+            return self._send(200, json.dumps(bootstrap.load(), ensure_ascii=False))
         if u.path == "/api/machine":
             m = detect.load()
             return self._send(200, json.dumps({"machine": m, "line": platforms_line(m)},
@@ -470,6 +476,12 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, json.dumps({"ok": True}))
             if u.path == "/api/settings/test":
                 return self._send(200, json.dumps(ai.test(), ensure_ascii=False))
+            if u.path == "/api/bootstrap/run":
+                from . import bootstrap
+                import threading as _th
+                _th.Thread(target=bootstrap.run, kwargs={"agree": True, "force": True},
+                           daemon=True).start()
+                return self._send(200, json.dumps(bootstrap.load(), ensure_ascii=False))
             if u.path == "/api/machine/redetect":
                 return self._send(200, json.dumps(detect.save(), ensure_ascii=False))
             if u.path == "/api/search":
@@ -567,6 +579,14 @@ def main():
     import webbrowser
     url = "http://127.0.0.1:%d/" % PORT
     print("magnet.ai on " + url, flush=True)
+    # 第一次打开：后台把下载器装好、配好。不阻塞页面。
+    def _boot():
+        from . import bootstrap
+        d = bootstrap.load()
+        if d.get("state") not in bootstrap.DONE:
+            bootstrap.run()
+
+    threading.Thread(target=_boot, daemon=True).start()
     threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()
 

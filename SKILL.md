@@ -43,6 +43,9 @@ magnet-ai-setup
   ```
   没有 Homebrew 就告诉他手动装 qBittorrent 或 Transmission，装完再跑一次体检。
 
+- **装下载器**：`--install-app` 默认会顺手处理下载器——一个都没有就问一句要不要装
+  qBittorrent，装上之后打开它的局域网接口。`--no-downloader` 可以整段跳过。
+
 - **qBittorrent 的接口**：如果用户装了 qBittorrent，加一个 `--configure-qbittorrent`。
   它会退出 qB、改一行配置（只补缺的键，先存 `.bak`）、再把它打开，之后递种子走本机
   HTTP 接口，不再弹「添加种子」窗口。改配置要退出应用，所以别在用户正在下载时做。

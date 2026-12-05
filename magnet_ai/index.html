@@ -228,6 +228,14 @@ body.searching #results{display:block}
 .row button{background:#0f1f1b;color:var(--acc);border:1px solid #1e4a42;border-radius:8px;
   padding:8px 14px;font-size:12px;cursor:pointer}
 .row button.ghost{background:none;color:#55606c;border-color:var(--line)}
+#boot{position:fixed;left:18px;bottom:18px;max-width:400px;background:#1a1f2e;
+border:1px solid #2b3347;border-radius:12px;padding:12px 14px;font-size:12px;color:#c7cfdf;
+display:none;z-index:90;box-shadow:0 12px 34px rgba(0,0,0,.4);line-height:1.65}
+#boot.on{display:block}
+#boot b{color:#fff;font-weight:600;margin-right:6px}
+#boot .spin{color:#7d8598}
+#boot button{margin-top:9px;background:#fff;color:#141824;border:0;border-radius:7px;
+padding:5px 12px;font-size:11.5px;font-family:inherit;cursor:pointer}
 </style>
 </head>
 <body>
@@ -252,6 +260,7 @@ body.searching #results{display:block}
 </div>
 
 <div id="inst"><span class="x" id="instX">✕</span><div id="instBody"></div></div>
+<div id="boot"></div>
 
 <div id="results"><div class="wrap">
   <div class="bar"><button id="back">← 返回</button>
@@ -577,6 +586,32 @@ document.addEventListener('keydown',e=>{
 
 loadCfg(); loadPortal();
 try{ const qp=new URLSearchParams(location.search).get('q'); if(qp){ $('#q').value=qp; ask(qp);} }catch(e){}
+/* 首次安装：下载器在后台装，这里只显示一行字 */
+let BOOT_SEEN=false;
+async function pollBoot(){
+  const el=$('#boot'); if(!el) return;
+  let d={}; try{d=await (await fetch('/api/bootstrap')).json();}catch(e){return;}
+  if(d.state==='ready'){
+    if(!BOOT_SEEN){BOOT_SEEN=true;el.classList.add('on');
+      el.innerHTML='<b>下载器</b>'+esc(d.step||'已就绪');
+      setTimeout(()=>{if(!$('#boot').querySelector('button'))el.classList.remove('on');},8000);}
+    return;
+  }
+  if(d.state==='failed'){
+    BOOT_SEEN=true;el.classList.add('on');
+    el.innerHTML='<b>下载器</b>'+esc(d.step||'没配好')+
+      '<br><button id="bootRetry">重试</button>';
+    $('#bootRetry').onclick=async()=>{el.innerHTML='<b>下载器</b>重来一次<span class="spin"> …</span>';
+      try{await fetch('/api/bootstrap/run',{method:'POST'});}catch(e){}};
+    return;
+  }
+  if(d.state==='running'){
+    BOOT_SEEN=true;el.classList.add('on');
+    el.innerHTML='<b>下载器</b>'+esc(d.step||'准备中')+'<span class="spin"> …</span>';
+    return;
+  }
+}
+setInterval(pollBoot,2000); pollBoot();
 </script>
 </body>
 </html>

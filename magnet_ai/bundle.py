@@ -17,7 +17,7 @@ import subprocess
 HERE = os.path.dirname(os.path.abspath(__file__))
 NAME = "magnet.ai"
 BUNDLE = NAME + ".app"
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 PORT = 8125
 
 LAUNCH = """#!/bin/bash

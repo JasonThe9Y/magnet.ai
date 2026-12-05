@@ -33,10 +33,16 @@
 
 ```bash
 pipx install magnet-ai
-magnet-ai-setup --apply --install-app     # 配好 + 装成 /Applications/magnet.ai.app
+magnet-ai-setup --apply --install-app
 ```
 
+这一条会把该做的都做了：认机器、认本机的 agent CLI、装成
+`/Applications/magnet.ai.app`；**如果这台机器一个下载器都没有，会问你一句要不要装
+qBittorrent，同意就装上、打开局域网接口、配好**，之后点「加入下载」是后台请求，
+不弹窗不抢焦点。
+
 装完在启动台双击 **magnet.ai**：不弹终端、不占 Dock，浏览器自己开页面。
+不想让它碰下载器，加 `--no-downloader`。
 
 **从仓库跑（想改代码就用这个）**
 
@@ -46,11 +52,13 @@ python3 -m magnet_ai.setup                 # 体检：这台机器缺什么，�
 python3 -m magnet_ai.setup --apply --install-app
 ```
 
-想让它自己把 qBittorrent 配好（装 + 打开局域网接口 + 认插件）：
+上面那条已经包含下载器那一步。只想补这一步（已经装过 app 了）：
 
 ```bash
-magnet-ai-setup --install-downloader --configure-qbittorrent --apply --install-app
+magnet-ai-setup --configure-qbittorrent --apply
 ```
+
+它只做一件事：让 qBittorrent 认自己本机这个接口。要重来一遍就加 `--yes`。
 
 两条路装出来的是同一个东西。要 macOS 12+ / Python 3.9（系统自带就够），零第三方依赖。
 
@@ -92,7 +100,7 @@ opencode）自动认出来写进 `ai.cmd`——**它自己就是那个 AI**，�
 |---|---|
 | **AI** | 搜索按原词直搜（中文名基本搜不到），安装按 dmg/pkg/zip/exe 的固定套路走。设置页填个 key，或者把 `ai.cmd` 指向本机一个带 terminal 的 CLI（claude / codex / 你自己的），就打开了 |
 | **索引器** | 只用内置的三个直连源（TPB / torrents-csv / RarBg）。有 qBittorrent 的话它自带的搜索插件会被自动发现 |
-| **下载器** | 自动找 qBittorrent / Transmission / Motrix / Folx / Deluge / Vuze；一个都没有就把磁力复制到剪贴板。装了 qBittorrent 的话跑一次 `--configure-qbittorrent`，之后递种子是后台请求，不弹窗、不抢焦点 |
+| **下载器** | 自动找 qBittorrent / Transmission / Motrix / Folx / Deluge / Vuze；一个都没有就把磁力复制到剪贴板。装 qBittorrent 与否、要不要开接口，装的时候会问你一次；开了之后递种子是后台请求，不弹窗、不抢焦点 |
 | **wine 层** | 自动找 CrossOver / Whisky / Homebrew wine。都没有就装不了 Windows 版软件，Mac 原生的一样能装 |
 
 ## 三个设计决定
@@ -113,7 +121,10 @@ exe 进仓库干净）；VC6 运行库这类东西放在 `~/.radar/vendor/` 就�
 ## 已知的边界
 
 - 只在 macOS 上跑过。安装动作是 `hdiutil` / `installer` / `ditto` / `osascript`。
-- Highball 还没接上，`providers.py` 里留了位置但命令没验证，所以是关的。
+- **Highball 只认不管**：它能被检测到、能替你打开，但它没有命令行，建瓶和往里装
+  exe 只能你在它的界面里点。我不写一段假装能替你点的代码。
+- qBittorrent 的自动配置要退出应用再改配置，所以**你在下载时它不会替你关掉**——
+  挑没在下东西的时候装，或者装完自己手动跑一次 `--configure-qbittorrent`。
 - GUI 向导式安装器仍然要你自己点「下一步」，它只是把安装器启动起来并等它退出。
 - 平台能不能跑这件事，现在是一张「要求表」加你本机的硬件算出来的结论，不是实测。
 

@@ -266,6 +266,9 @@ def main():
     ap.add_argument("--max", type=int, default=4, dest="max_per_cat")
     ap.add_argument("--configure-qbittorrent", action="store_true",
                     help="打开 qBittorrent 的局域网接口，之后递种子不再弹窗")
+    ap.add_argument("--no-downloader", action="store_true",
+                    help="别顺手装下载器（默认会问一句，同意就装）")
+    ap.add_argument("--yes", action="store_true", help="不问，直接装下载器")
     ap.add_argument("--install-app", action="store_true",
                     help="打成 /Applications/magnet.ai.app（双击就开，不弹终端）")
     a = ap.parse_args()
@@ -289,6 +292,14 @@ def main():
         _say("   设置已写入 %s" % ai.CFG)
     if not a.no_catalog:
         step_catalog(a.apply, cfg, a.max_per_cat)
+
+    if a.install_app and not a.no_downloader:
+        from . import bootstrap
+        _say("== 顺手装下载器 ==")
+        d = bootstrap.run(agree=True if a.yes else None, force=a.configure_qbittorrent)
+        _say("   %s" % (d.get("step") or d.get("state") or ""))
+        for line in d.get("log", [])[-4:]:
+            _say("     " + line)
 
     if a.install_app:
         _say("== 装成 app ==")

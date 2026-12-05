@@ -45,6 +45,11 @@ Console scripts: `magnet-ai` (serve), `magnet-ai-mcp` (MCP stdio), `magnet-ai-se
 (probe/config), `magnet-ai-app` (rebuild or `--uninstall` the .app).
 
 `--install-downloader` additionally runs `brew install --cask qbittorrent`.
+`--install-app` also runs `magnet_ai.bootstrap` (unless `--no-downloader`): if no
+downloader exists it asks once via `osascript`, installs qBittorrent with brew, then
+configures it. On first page load the server re-runs bootstrap in a thread and the page
+polls `/api/bootstrap` for progress.
+
 `--configure-qbittorrent` enables qBittorrent's local WebUI (127.0.0.1:8080, localhost auth
 off) so magnets are handed off over HTTP instead of `open magnet:` — it quits the app,
 patches only missing keys in `qBittorrent.conf` (backup: `.bak`), and reopens it. **Ask the user
