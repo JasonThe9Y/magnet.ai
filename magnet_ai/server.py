@@ -10,14 +10,14 @@ import traceback
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-import ai
-import detect
-import netdisk
-import providers
-import rules
-import search
-
+from . import ai
+from . import detect
+from . import netdisk
+from . import providers
+from . import rules
+from . import search
 HERE = os.path.dirname(os.path.abspath(__file__))
+DATA = os.path.expanduser("~/.radar")
 DB = os.path.join(HERE, "data", "radar.db")
 DOWNLOADS = os.path.expanduser("~/Downloads")
 PORT = 8125
@@ -432,14 +432,14 @@ class H(BaseHTTPRequestHandler):
             with open(p, "rb") as f:
                 return self._send(200, f.read(), ctype)
         if u.path == "/api/essentials":
-            p = os.path.join(HERE, "essentials.json")
+            p = os.path.join(DATA, "essentials.json")
             try:
                 with open(p, "rb") as f:
                     return self._send(200, f.read())
             except OSError:
                 return self._send(200, json.dumps({"items": []}))
         if u.path == "/api/catalog":
-            p = os.path.join(HERE, "catalog.json")
+            p = os.path.join(DATA, "catalog.json")
             try:
                 with open(p, "rb") as f:
                     return self._send(200, f.read())
@@ -489,14 +489,14 @@ class H(BaseHTTPRequestHandler):
             if u.path == "/api/add":
                 return self._send(200, json.dumps(do_add(body.get("magnet") or "")))
             if u.path == "/api/install/scan":
-                import install as inst
+                from . import install as inst
                 label = (body.get("label") or "").strip()
                 d = inst.find_release(label)
                 if not d:
                     return self._send(200, json.dumps({"ok": False, "why": "下载目录里没找到对应文件夹"}, ensure_ascii=False))
                 return self._send(200, json.dumps({"ok": True, "dir": d, "files": inst.tree(d)}, ensure_ascii=False))
             if u.path == "/api/install/plan":
-                import install as inst
+                from . import install as inst
                 label = (body.get("label") or "").strip()
                 d = body.get("dir") or inst.find_release(label)
                 if not d or not os.path.isdir(d):
@@ -505,7 +505,7 @@ class H(BaseHTTPRequestHandler):
                 pl.setdefault("ok", True)
                 return self._send(200, json.dumps(pl, ensure_ascii=False))
             if u.path == "/api/install/auto":
-                import install as inst
+                from . import install as inst
                 d = body.get("dir") or ""
                 steps = body.get("steps") or []
                 bottle = body.get("bottle") or "Apps"
@@ -518,7 +518,7 @@ class H(BaseHTTPRequestHandler):
                                    "bottle": res.get("bottle"), "kind": body.get("kind") or ""})
                 return self._send(200, json.dumps(res, ensure_ascii=False))
             if u.path == "/api/install/run":
-                import install as inst
+                from . import install as inst
                 step = body.get("step") or {}
                 bottle = body.get("bottle") or "Apps"
                 d = body.get("dir") or ""
@@ -533,7 +533,7 @@ class H(BaseHTTPRequestHandler):
 
 
 def platforms_line(m):
-    import platforms
+    from . import platforms
     return platforms.machine_line(m)
 
 
@@ -561,7 +561,15 @@ def do_search(q):
     return payload
 
 
-if __name__ == "__main__":
-    os.chdir(HERE)
-    print("Radar on http://127.0.0.1:%d" % PORT, flush=True)
+def main():
+    """入口：起服务。pip 装的和仓库里跑的是同一个。"""
+    import threading
+    import webbrowser
+    url = "http://127.0.0.1:%d/" % PORT
+    print("magnet.ai on " + url, flush=True)
+    threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()
+
+
+if __name__ == "__main__":
+    main()

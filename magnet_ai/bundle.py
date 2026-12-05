@@ -1,36 +1,29 @@
 #!/usr/bin/env python3
-"""把仓库打成一个真正的 macOS app：/Applications/magnet.ai.app
+"""把包里这份代码打成真正的 macOS app：/Applications/magnet.ai.app
 
-打进去的是自包含副本，所以装完仓库可以删、可以挪，app 照样能开。
-双击不会弹终端窗口，只在后台起服务，然后开浏览器。
+打进去的是自包含副本，所以 pip 卸了、仓库删了、挪了，app 照样能开。
+双击不弹终端，服务在后台起，起来后浏览器自己开（server.main 里做的）。
 
-    python3 app.py                 # 装到 /Applications（不可写就 ~/Applications）
-    python3 app.py --launch        # 装完直接打开
-    python3 app.py --uninstall
+    python3 -m magnet_ai.bundle              # 装到 /Applications（不可写就 ~/Applications）
+    python3 -m magnet_ai.bundle --launch
+    python3 -m magnet_ai.bundle --uninstall
 """
 import argparse
 import os
 import plistlib
 import shutil
 import subprocess
-import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 NAME = "magnet.ai"
 BUNDLE = NAME + ".app"
-VERSION = "0.1.0"
+VERSION = "0.3.0"
 PORT = 8125
 
-# 打进 app 里的东西（不含 setup.py / app.py 自己 / assets）
-COPY = ["server.py", "ai.py", "search.py", "sources.py", "rules.py", "install.py",
-        "catalog.py", "netdisk.py", "platforms.py", "providers.py", "detect.py",
-        "index.html", "SKILL.md", "README.md", "LICENSE"]
-
 LAUNCH = """#!/bin/bash
-# magnet.ai 启动器：后台起服务，端口通了就开浏览器，不开终端窗口
+# magnet.ai 启动器：后台起服务，起来就退，不留终端窗口
 APP_DIR="$(cd "$(dirname "$0")/../Resources/app" && pwd)"
-HOMEDIR="$HOME"
-DATA="$HOMEDIR/.radar"
+DATA="$HOME/.radar"
 URL="http://127.0.0.1:%(port)d/"
 mkdir -p "$DATA"
 
@@ -38,7 +31,6 @@ alert() {
   /usr/bin/osascript -e "display alert \\"$1\\" message \\"$2\\"" >/dev/null 2>&1
 }
 
-# 已经在跑：直接开页面，不重复起
 if /usr/bin/curl -s -m 1 -o /dev/null "$URL"; then
   /usr/bin/open "$URL"; exit 0
 fi
@@ -51,11 +43,11 @@ if [ -z "$PY" ]; then
 fi
 
 cd "$APP_DIR" || { alert "magnet.ai 起不来" "app 内容缺失，重装一次。"; exit 1; }
-nohup "$PY" server.py >> "$DATA/server.log" 2>&1 &
+nohup "$PY" -m magnet_ai.server >> "$DATA/server.log" 2>&1 &
 
 i=0
 while [ $i -lt 60 ]; do
-  if /usr/bin/curl -s -m 1 -o /dev/null "$URL"; then /usr/bin/open "$URL"; exit 0; fi
+  if /usr/bin/curl -s -m 1 -o /dev/null "$URL"; then exit 0; fi
   i=$((i+1)); /bin/sleep 0.5
 done
 
@@ -73,7 +65,7 @@ INFO = {
     "CFBundleShortVersionString": VERSION,
     "CFBundleVersion": VERSION,
     "LSMinimumSystemVersion": "12.0",
-    "LSUIElement": True,          # 不占 Dock，纯后台 + 浏览器
+    "LSUIElement": True,
     "NSHighResolutionCapable": True,
 }
 
@@ -88,10 +80,9 @@ def _dest(dest=None):
 
 
 def _icon(resources):
-    """PNG → icns，靠 macOS 自带的 sips + iconutil。没有就跳过。"""
-    src = os.path.join(HERE, "assets", "icon.png")
+    src = os.path.join(os.path.dirname(HERE), "assets", "icon.png")
     sips, iconutil = shutil.which("sips"), shutil.which("iconutil")
-    if not (src and sips and iconutil):
+    if not (os.path.isfile(src) and sips and iconutil):
         return False
     iconset = os.path.join(resources, "icon.iconset")
     os.makedirs(iconset, exist_ok=True)
@@ -120,12 +111,9 @@ def build(dest=None):
     os.makedirs(macos, exist_ok=True)
     os.makedirs(inner, exist_ok=True)
 
-    for f in COPY:
-        s = os.path.join(HERE, f)
-        if os.path.isfile(s):
-            shutil.copy2(s, os.path.join(inner, f))
-    if os.path.isdir(os.path.join(HERE, "icons")):
-        shutil.copytree(os.path.join(HERE, "icons"), os.path.join(inner, "icons"))
+    # 整份包（含 index.html 与 icons）复制进去，import 与资源路径都不用改
+    shutil.copytree(HERE, os.path.join(inner, "magnet_ai"),
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
 
     exe = os.path.join(macos, "magnet")
     with open(exe, "w", encoding="utf-8") as f:

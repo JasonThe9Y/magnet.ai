@@ -17,13 +17,12 @@ import re
 import sys
 import time
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ai      # noqa: E402
-import rules   # noqa: E402
-import search  # noqa: E402
+from . import ai
+from . import rules
+from . import search
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "catalog.json")
+OUT = os.path.expanduser("~/.radar/catalog.json")
 
 # label, 检索词。检索词带 mac 是因为直连源按英文名索引，带 mac 命中率更高。
 CATALOG = {
@@ -173,7 +172,7 @@ def build(cats=None, max_per_cat=6, quiet=False, cfg=None):
             icons = json.load(f)
     except (OSError, ValueError):
         pass
-    import platforms
+    from . import platforms
     for c in cats:
         items = sorted(result[c], key=lambda r: -r["seeds"])[:max_per_cat]
         keep = []

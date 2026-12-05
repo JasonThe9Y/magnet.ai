@@ -10,7 +10,16 @@ description: 装好并跑起 magnet.ai（本机资源检索 + 安装器）。当
 
 ## 动作顺序
 
-**1. 拿代码**
+**1. 装上**
+
+装好的机器上（推荐，一行）：
+
+```bash
+pipx install magnet-ai
+```
+
+没有 pipx 就直接从仓库跑，后面所有命令把 `magnet-ai-setup` 换成
+`python3 -m magnet_ai.setup`：
 
 ```bash
 git clone https://github.com/Kmrnn9888/magnet.ai && cd magnet.ai
@@ -19,7 +28,7 @@ git clone https://github.com/Kmrnn9888/magnet.ai && cd magnet.ai
 **2. 先体检，什么都别改**
 
 ```bash
-python3 setup.py
+magnet-ai-setup
 ```
 
 它只读不写，输出三行：这台机器是什么、有没有下载器、有没有能用的 agent CLI、
@@ -30,7 +39,7 @@ python3 setup.py
 - **下载器**：如果写「一个都没有」，先问用户一句「要不要我用 Homebrew 装个
   qBittorrent？」——得到同意才跑，没同意就跳过，不要自己装。
   ```bash
-  python3 setup.py --install-downloader --no-catalog
+  magnet-ai-setup --install-downloader --no-catalog
   ```
   没有 Homebrew 就告诉他手动装 qBittorrent 或 Transmission，装完再跑一次体检。
 
@@ -44,7 +53,7 @@ python3 setup.py
 **4. 一次配好，并装成 app**
 
 ```bash
-python3 setup.py --apply --install-app
+magnet-ai-setup --apply --install-app
 ```
 
 会写 `~/.radar/config.json`、搜出 `catalog.json`，然后把整个东西打包成
@@ -61,8 +70,8 @@ open "/Applications/magnet.ai.app"
 不需要再碰命令行。**起来了就别重复启动**，先
 `curl -s -m 2 -o /dev/null http://127.0.0.1:8125/` 探一下。
 
-已经装过 app 又想更新代码的，在仓库里重跑一次 `--install-app` 就换掉了；
-不想留了跑 `python3 app.py --uninstall`。
+已经装过 app 又想更新代码的，重跑一次 `magnet-ai-setup --install-app` 就换掉了；
+不想留了跑 `magnet-ai-app --uninstall`。
 
 ## 体检输出怎么读
 
@@ -93,6 +102,6 @@ open "/Applications/magnet.ai.app"
 
 ## 如果你自己是支持 MCP 的客户端
 
-不用读上面那一堆，直接把这个仓库的 `mcp.py` 挂进配置，用它的四个工具：
+不用读上面那一堆，直接把 `magnet-ai-mcp` 挂进配置，用它的四个工具：
 `search_resources` / `add_to_downloader` / `install_folder` / `machine_info`。
 做法和网页版完全一样，只是不用起服务。

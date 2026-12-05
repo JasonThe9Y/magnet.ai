@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "magnet-ai"
+version = "0.3.0"
+description = "BT/magnet search and one-click installer for macOS: one sentence in, one magnet out; a downloaded folder in, step-by-step install out."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Kmrn" }]
+keywords = ["torrent", "magnet", "bittorrent", "macos", "installer", "mcp", "ai-agent"]
+classifiers = [
+  "Environment :: MacOS X",
+  "Intended Audience :: End Users/Desktop",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: MacOS",
+  "Programming Language :: Python :: 3",
+  "Topic :: Internet :: File Transfer Protocol (FTP)",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/Kmrnn9888/magnet.ai"
+Repository = "https://github.com/Kmrnn9888/magnet.ai"
+Issues = "https://github.com/Kmrnn9888/magnet.ai/issues"
+Changelog = "https://github.com/Kmrnn9888/magnet.ai/releases"
+
+[project.scripts]
+magnet-ai = "magnet_ai.server:main"
+magnet-ai-mcp = "magnet_ai.mcp:main"
+magnet-ai-setup = "magnet_ai.setup:main"
+magnet-ai-app = "magnet_ai.bundle:main"
+
+[tool.setuptools]
+packages = ["magnet_ai"]
+
+[tool.setuptools.package-data]
+magnet_ai = ["index.html", "icons/*"]

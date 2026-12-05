@@ -21,17 +21,17 @@ import sys
 OUT = sys.stdout
 sys.stdout = sys.stderr
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import ai       # noqa: E402
-import detect   # noqa: E402
-import install as inst  # noqa: E402
-import providers  # noqa: E402
-import rules    # noqa: E402
-import search   # noqa: E402
+from . import __version__
+from . import ai
+from . import detect
+from . import install as inst
+from . import providers
+from . import rules
+from . import search
 
 NAME = "magnet-ai"
-VERSION = "0.2.0"
+VERSION = __version__
 PROTOCOL = "2024-11-05"
 
 TOOLS = [
@@ -164,7 +164,7 @@ def tool_install(a):
 
 def tool_machine(_a):
     m = detect.load()
-    import platforms
+    from . import platforms
     return {"line": platforms.machine_line(m), **m}
 
 

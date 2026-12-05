@@ -8,6 +8,7 @@
 
 - AGENTS.md: https://github.com/Kmrnn9888/magnet.ai/blob/main/AGENTS.md
 - SKILL.md (runbook, Claude-style skill): https://github.com/Kmrnn9888/magnet.ai/blob/main/SKILL.md
+- MCP entry: magnet_ai/mcp.py (`magnet-ai-mcp`)
 
 ## Use when
 
@@ -17,9 +18,11 @@
 
 ## Install
 
-    git clone https://github.com/Kmrnn9888/magnet.ai && cd magnet.ai
-    python3 setup.py                                  # probe only, writes nothing
-    python3 setup.py --apply --install-app            # configure + build /Applications/magnet.ai.app
+    pipx install magnet-ai
+    magnet-ai-setup                                  # probe only, writes nothing
+    magnet-ai-setup --apply --install-app            # configure + build /Applications/magnet.ai.app
+
+MCP (stdio): {"command": "magnet-ai-mcp"}
 
 ## Not for
 

@@ -33,10 +33,16 @@ Source: https://github.com/Kmrnn9888/magnet.ai
 ## Install (three commands, non-interactive)
 
 ```bash
-git clone https://github.com/Kmrnn9888/magnet.ai && cd magnet.ai
-python3 setup.py                                   # read-only probe: what this machine lacks
-python3 setup.py --apply --install-app             # writes ~/.radar/config.json, builds catalog, installs /Applications/magnet.ai.app
+pipx install magnet-ai          # or: uvx --from magnet-ai magnet-ai
+magnet-ai-setup                 # read-only probe: what this machine lacks
+magnet-ai-setup --apply --install-app   # config + catalog + /Applications/magnet.ai.app
 ```
+
+From a checkout instead of PyPI: `git clone … && cd magnet.ai` then
+`python3 -m magnet_ai.setup --apply --install-app` — same code, same result.
+
+Console scripts: `magnet-ai` (serve), `magnet-ai-mcp` (MCP stdio), `magnet-ai-setup`
+(probe/config), `magnet-ai-app` (rebuild or `--uninstall` the .app).
 
 `--install-downloader` additionally runs `brew install --cask qbittorrent`. **Ask the user
 before running it** — it writes to /Applications. Everything else is user-scoped.
@@ -67,11 +73,13 @@ Motrix / Folx / Deluge / Vuze), and an empty downloader means "copy the magnet i
 
 ## MCP form
 
-`mcp.py` is a stdio MCP server over the same code — no dependencies, one file.
+`magnet_ai/mcp.py` is a stdio MCP server over the same code — no dependencies.
 
 ```json
-{"mcpServers": {"magnet-ai": {"command": "python3", "args": ["/abs/path/magnet.ai/mcp.py"]}}}
+{"mcpServers": {"magnet-ai": {"command": "magnet-ai-mcp"}}}
 ```
+
+From a checkout: `{"command": "python3", "args": ["/abs/path/magnet.ai/magnet_ai/mcp.py"]}`.
 
 Tools: `search_resources(query, limit, cat)`, `add_to_downloader(magnet)`,
 `install_folder(path, label, apply)`, `machine_info()`. Prefer these over shelling out to

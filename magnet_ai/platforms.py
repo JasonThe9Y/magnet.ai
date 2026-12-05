@@ -6,9 +6,7 @@ is right on a base M4 and on a Mac Studio — and wrong for neither.
 
 Adding a title: one line, stating the requirement, not the result.
 """
-import detect
-
-# os:  "mac"  → there is a Mac build
+from . import detect
 #      "win"  → Windows only, needs a wine layer
 #      "both" → Mac build exists and is preferred
 # needs: gpu      wants discrete-class graphics

@@ -18,8 +18,7 @@ import shutil
 import subprocess
 import time
 
-import providers
-
+from . import providers
 HERE = os.path.dirname(os.path.abspath(__file__))
 SAVE = os.path.expanduser("~/RadarReleases")
 DOWN = os.path.expanduser("~/Downloads")

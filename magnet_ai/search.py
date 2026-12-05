@@ -12,9 +12,7 @@ import os
 import re
 import subprocess
 
-import sources
-
-# Where qBittorrent keeps its search plugins. Overridable: some people install
+from . import sources
 # the plugin somewhere else, and some do not use qBittorrent at all.
 DEFAULT_ENGINES = os.path.expanduser(
     "~/Library/Application Support/qBittorrent/nova3/engines")

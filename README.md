@@ -15,29 +15,31 @@
 
 ## 跑起来
 
+**最省事（装了 pipx 的话）**
+
 ```bash
-git clone https://github.com/Kmrnn9888/magnet.ai && cd magnet.ai
-python3 setup.py                                   # 体检：这台机器缺什么，只读不写
-python3 setup.py --apply --install-app             # 配好 + 装成 /Applications/magnet.ai.app
+pipx install magnet-ai
+magnet-ai-setup --apply --install-app     # 配好 + 装成 /Applications/magnet.ai.app
 ```
 
-装完之后它就是一个正常的 macOS app：在启动台 / 应用程序里双击 **magnet.ai**，
-不弹终端、不占 Dock，浏览器直接开页面。之后仓库可以删、可以挪，app 照样能用
-（里面装的是自包含副本）。本地生成的 app 不带隔离标记，不会被 Gatekeeper 拦。
+装完在启动台双击 **magnet.ai**：不弹终端、不占 Dock，浏览器自己开页面。
 
-要的是 macOS + Python 3.9（系统自带就够），没有第三方依赖。不想装 app 就
-`./radar` 或双击 `start.command`，效果一样，只是会开个终端窗口。
+**从仓库跑（想改代码就用这个）**
 
-**更好用的方式是让你的 agent 做。** 仓库里的 `SKILL.md` 就是写给它的：先体检、
-再问你一句要不要装下载器、把 `ai.cmd` 指到它自己、顺手把推荐墙搜满。你把仓库丢给
-它，它自己就配完了。
+```bash
+git clone https://github.com/Kmrnn9888/magnet.ai && cd magnet.ai
+python3 -m magnet_ai.setup                 # 体检：这台机器缺什么，只读不写
+python3 -m magnet_ai.setup --apply --install-app
+```
 
-第一次运行会在 `~/.radar/` 里生成 `machine.json`（这台机器是什么）和
-`config.json`（你的设置）。`setup.py` 会把本机的 agent CLI（claude / codex /
-gemini / opencode）自动认出来，写进 `ai.cmd`——**它自己就是那个 AI**，不用另外买 key。
+两条路装出来的是同一个东西。要 macOS 12+ / Python 3.9（系统自带就够），零第三方依赖。
 
-首页那面「推荐」墙是 `setup.py` 搜出来的，仓库里不带内容。都是 macOS 原生的
-（.dmg / .pkg），.exe 会被过滤掉。版本可能偏旧，那是公开源上的现状，要最新版请去官网。
+第一次运行会在 `~/.radar/` 里生成 `machine.json`（这台机器是什么）和 `config.json`
+（你的设置）。`magnet-ai-setup` 会把本机的 agent CLI（claude / codex / gemini /
+opencode）自动认出来写进 `ai.cmd`——**它自己就是那个 AI**，不用另外买 key。
+
+首页那面「推荐」墙是搜出来的，仓库里不带内容，都是 macOS 原生（.dmg / .pkg），
+.exe 会被过滤掉。版本可能偏旧，那是公开源上的现状，要最新版请去官网。
 
 想开机会自己起来：系统设置 → 通用 → 登录项 → 加 `magnet.ai`。
 
@@ -48,7 +50,7 @@ gemini / opencode）自动认出来，写进 `ai.cmd`——**它自己就是那�
 ```json
 {
   "mcpServers": {
-    "magnet-ai": { "command": "python3", "args": ["/绝对路径/magnet.ai/mcp.py"] }
+    "magnet-ai": { "command": "magnet-ai-mcp" }
   }
 }
 ```

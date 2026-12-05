@@ -18,10 +18,9 @@ import shutil
 import subprocess
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ai       # noqa: E402
-import detect   # noqa: E402
-import providers  # noqa: E402
+from . import ai
+from . import detect
+from . import providers
 
 # 能非交互回一句话的 CLI：(命令名, 模板, 说明)
 AGENT_CLIS = [
@@ -145,7 +144,7 @@ def step_catalog(apply, cfg, max_per_cat=4):
         _say("推荐墙：--apply 时会去搜一批 macOS 原生软件（约 2–4 分钟）")
         return
     _say("推荐墙：开始搜 %d 个 App……" % (max_per_cat * 6))
-    import catalog
+    from . import catalog
     fast = {"ai": {"mode": "none"}}  # 首轮不逐条问模型，按做种数取，快
     total = catalog.build(max_per_cat=max_per_cat, cfg=fast)
     if total:
@@ -168,7 +167,7 @@ def main():
 
     _say("== 这台机器 ==")
     m = detect.save()
-    import platforms
+    from . import platforms
     _say("   " + platforms.machine_line(m))
     _say("   已写入 %s" % detect.PATH)
 
@@ -185,8 +184,8 @@ def main():
 
     if a.install_app:
         _say("== 装成 app ==")
-        import app as appmod
-        path = appmod.build()
+        from . import bundle
+        path = bundle.build()
         _say("   %s" % path)
 
     _say("")
