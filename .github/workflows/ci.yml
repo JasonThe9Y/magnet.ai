@@ -17,9 +17,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-13, py: "3.9" }     # Intel + the oldest Python we claim
-          - { os: macos-14, py: "3.12" }
-          - { os: macos-15, py: "3.13" }
+          # the oldest Python we claim, on the oldest runner that still exists
+          - { os: macos-15, py: "3.9" }
+          - { os: macos-15, py: "3.12" }
+          - { os: macos-latest, py: "3.13" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
