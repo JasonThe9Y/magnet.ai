@@ -1,8 +1,22 @@
 #!/bin/sh
-# Radar 启动器：没有 python3 就直说，server 挂了不留后台幽灵进程
+# magnet.ai 启动器：起来之后自己把页面打开，端口被占就先探一下别重复起
 set -e
 DIR=$(cd "$(dirname "$0")" && pwd)
 PY=/usr/bin/python3
 [ -x "$PY" ] || PY=$(command -v python3) || {
-  echo "需要 python3：先装 Xcode 命令行工具（xcode-select --install）" >&2; exit 1; }
+  echo "需要 python3：先跑 xcode-select --install" >&2; exit 1; }
+
+URL="http://127.0.0.1:8125/"
+
+# 已经在跑就不再多起一个
+if curl -s -m 1 -o /dev/null "$URL"; then open "$URL" 2>/dev/null || true; exit 0; fi
+
+# 端口一通就开页面，最多等 30 秒
+( i=0
+  while [ $i -lt 60 ]; do
+    if curl -s -m 1 -o /dev/null "$URL"; then open "$URL" 2>/dev/null || true; exit 0; fi
+    i=$((i+1)); sleep 0.5
+  done
+  echo "服务没起来，看看终端里的报错" >&2 ) &
+
 exec "$PY" "$DIR/server.py"
