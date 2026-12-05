@@ -41,23 +41,28 @@ python3 setup.py
 - **推荐墙**：`--apply` 会去搜二十多个 macOS 原生 App，要 2–4 分钟，
   中途别打断、别 Ctrl-C，断了就重跑。
 
-**4. 一次配好**
+**4. 一次配好，并装成 app**
 
 ```bash
-python3 setup.py --apply
+python3 setup.py --apply --install-app
 ```
 
-会写 `~/.radar/config.json` 和 `catalog.json`。想顺带验一下那个 CLI 能不能回话，
-加 `--test-ai`。
+会写 `~/.radar/config.json`、搜出 `catalog.json`，然后把整个东西打包成
+`/Applications/magnet.ai.app`（写不进去就落 `~/Applications`）。想顺带验一下那个
+CLI 能不能回话，加 `--test-ai`。
 
-**5. 拉起来**
+**5. 打开**
 
 ```bash
-./radar          # 或者让用户双击 start.command
+open "/Applications/magnet.ai.app"
 ```
 
-端口一通它会自己打开浏览器。**起来了就别重复启动**，先
+装完它就是个正常 app：双击就开，不弹终端、不占 Dock。用户以后从启动台点就行，
+不需要再碰命令行。**起来了就别重复启动**，先
 `curl -s -m 2 -o /dev/null http://127.0.0.1:8125/` 探一下。
+
+已经装过 app 又想更新代码的，在仓库里重跑一次 `--install-app` 就换掉了；
+不想留了跑 `python3 app.py --uninstall`。
 
 ## 体检输出怎么读
 
@@ -72,7 +77,8 @@ python3 setup.py --apply
 ## 不要做的事
 
 - **没问过用户就 `--install-downloader`**：那是往他 `/Applications` 里装东西。
-- **没问过用户就 `--apply`**：会改他的 `~/.radar/`。
+- **没问过用户就 `--apply` / `--install-app`**：会改他的 `~/.radar/`、往
+  `/Applications` 里装 app。
 - **打印 `~/.radar/config.json`**：里面有 API key。
 - **改 `machine.json` / `learned.json`**：那是本机状态，改了就骗自己。
 - **承诺推荐墙里的版本是新的**：那些来自公开 BT 源，经常是好几年前的老版本。

@@ -162,6 +162,8 @@ def main():
     ap.add_argument("--test-ai", action="store_true")
     ap.add_argument("--no-catalog", action="store_true")
     ap.add_argument("--max", type=int, default=4, dest="max_per_cat")
+    ap.add_argument("--install-app", action="store_true",
+                    help="打成 /Applications/magnet.ai.app（双击就开，不弹终端）")
     a = ap.parse_args()
 
     _say("== 这台机器 ==")
@@ -180,6 +182,12 @@ def main():
         _say("   设置已写入 %s" % ai.CFG)
     if not a.no_catalog:
         step_catalog(a.apply, cfg, a.max_per_cat)
+
+    if a.install_app:
+        _say("== 装成 app ==")
+        import app as appmod
+        path = appmod.build()
+        _say("   %s" % path)
 
     _say("")
     if a.apply:

@@ -11,13 +11,16 @@
 
 ```bash
 git clone https://github.com/Kmrnn9888/magnet.ai && cd magnet.ai
-python3 setup.py            # 体检：这台机器缺什么，只读不写
-python3 setup.py --apply    # 写配置 + 建推荐墙（2–4 分钟）
-./radar                     # 起服务，端口一通自己开页面
+python3 setup.py                                   # 体检：这台机器缺什么，只读不写
+python3 setup.py --apply --install-app             # 配好 + 装成 /Applications/magnet.ai.app
 ```
 
-不需要命令行也行：双击 `start.command`。要的是 macOS + Python 3.9（系统自带就够），
-没有第三方依赖。
+装完之后它就是一个正常的 macOS app：在启动台 / 应用程序里双击 **magnet.ai**，
+不弹终端、不占 Dock，浏览器直接开页面。之后仓库可以删、可以挪，app 照样能用
+（里面装的是自包含副本）。本地生成的 app 不带隔离标记，不会被 Gatekeeper 拦。
+
+要的是 macOS + Python 3.9（系统自带就够），没有第三方依赖。不想装 app 就
+`./radar` 或双击 `start.command`，效果一样，只是会开个终端窗口。
 
 **更好用的方式是让你的 agent 做。** 仓库里的 `SKILL.md` 就是写给它的：先体检、
 再问你一句要不要装下载器、把 `ai.cmd` 指到它自己、顺手把推荐墙搜满。你把仓库丢给
@@ -30,7 +33,7 @@ gemini / opencode）自动认出来，写进 `ai.cmd`——**它自己就是那�
 首页那面「推荐」墙是 `setup.py` 搜出来的，仓库里不带内容。都是 macOS 原生的
 （.dmg / .pkg），.exe 会被过滤掉。版本可能偏旧，那是公开源上的现状，要最新版请去官网。
 
-想让它开机就在，把 `radar` 脚本做成 app，或者自己写个 launchd。
+想开机会自己起来：系统设置 → 通用 → 登录项 → 加 `magnet.ai`。
 
 ## 四样东西，不配也能跑（但会素）
 
