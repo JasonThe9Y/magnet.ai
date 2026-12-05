@@ -58,3 +58,4 @@ exe 进仓库干净）；VC6 运行库这类东西放在 `~/.radar/vendor/` 就�
 ## License
 
 MIT
+名字说明：仓库叫 magnet.ai，代码里它管自己叫 Radar（终端里会打印 `Radar on http://127.0.0.1:8125`），是同一个东西，不用改。
