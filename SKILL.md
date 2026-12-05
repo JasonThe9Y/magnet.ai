@@ -43,6 +43,10 @@ magnet-ai-setup
   ```
   没有 Homebrew 就告诉他手动装 qBittorrent 或 Transmission，装完再跑一次体检。
 
+- **qBittorrent 的接口**：如果用户装了 qBittorrent，加一个 `--configure-qbittorrent`。
+  它会退出 qB、改一行配置（只补缺的键，先存 `.bak`）、再把它打开，之后递种子走本机
+  HTTP 接口，不再弹「添加种子」窗口。改配置要退出应用，所以别在用户正在下载时做。
+
 - **AI**：体检会自己找 `claude` / `codex` / `gemini` / `opencode` / `hermes`。
   找到哪个就用哪个，**不要编造路径**。一个都没找到，就说明「不配也能用，只是中文
   一句话搜不到」，问他要不要填个 API key。

@@ -10,6 +10,8 @@ and install.py). This module only answers "what is here".
 import os
 import shutil
 import subprocess
+import urllib.error
+import urllib.request
 
 APPLICATIONS = ("/Applications", os.path.expanduser("~/Applications"))
 
@@ -83,6 +85,52 @@ def pick_downloader(cfg=None):
     return found[0] if found else None
 
 
+# ------------------------------------------------------- qBittorrent WebUI 通道
+# 为什么不用 `open magnet:`：那会给 qB 抢焦点、弹「添加种子」窗口、还要手点确定。
+# 打开它的局域网接口之后，递种子变成一次本机 HTTP 请求，安静、可重复、能报错。
+QB_CONF = os.path.expanduser(
+    "~/Library/Application Support/qBittorrent/qBittorrent/config/qBittorrent.conf")
+QB_API = "http://127.0.0.1:%d/api/v2"
+QB_PORT = 8080
+
+
+def qb_ready(port=QB_PORT, timeout=2):
+    """WebUI 通不通。通了返回版本号，没通返回 None。"""
+    try:
+        with urllib.request.urlopen(QB_API % port + "/app/version", timeout=timeout) as r:
+            return r.read().decode().strip().strip('"') or "?"
+    except (OSError, urllib.error.URLError, ValueError):
+        return None
+
+
+def _multipart(fields):
+    boundary = "----magnetai%d" % os.getpid()
+    body = b""
+    for k, v in fields.items():
+        body += ('--%s\r\nContent-Disposition: form-data; name="%s"\r\n\r\n%s\r\n'
+                 % (boundary, k, v)).encode()
+    body += ("--%s--\r\n" % boundary).encode()
+    return body, "multipart/form-data; boundary=%s" % boundary
+
+
+def qb_add(magnet, port=QB_PORT, timeout=15):
+    """把磁力丢给 qB。返回 (ok, log)。"""
+    body, ctype = _multipart({"urls": magnet})
+    req = urllib.request.Request(
+        QB_API % port + "/torrents/add", data=body,
+        headers={"Content-Type": ctype, "Referer": "http://127.0.0.1:%d" % port})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            txt = r.read().decode(errors="replace").strip()
+    except (OSError, urllib.error.URLError) as e:
+        return False, "WebUI 拒了：%s" % e
+    if txt.lower().startswith("ok"):
+        return True, "已交给 qBittorrent（WebUI）"
+    if "fails" in txt.lower():
+        return False, "qBittorrent 说加不进去（多半是这条种子已经在列表里）"
+    return True, "qBittorrent 回了：%s" % (txt[:200] or "空")
+
+
 def handoff(magnet, cfg=None):
     """Give a magnet to a client. Returns (ok, how, log)."""
     cfg = cfg or {}
@@ -95,6 +143,11 @@ def handoff(magnet, cfg=None):
 
     row = pick_downloader(cfg)
     if row:
+        # qB 有接口就走接口：不抢焦点、不弹窗
+        if row.get("id") == "qbittorrent" and qb_ready():
+            ok, log = qb_add(magnet)
+            if ok:
+                return True, "qbittorrent-api", log
         out = _sh(["open", "-a", row["path"], magnet], timeout=60)
         return True, "app", row["name"]
     if dcfg.get("clipboard", True):

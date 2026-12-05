@@ -46,6 +46,12 @@ python3 -m magnet_ai.setup                 # 体检：这台机器缺什么，�
 python3 -m magnet_ai.setup --apply --install-app
 ```
 
+想让它自己把 qBittorrent 配好（装 + 打开局域网接口 + 认插件）：
+
+```bash
+magnet-ai-setup --install-downloader --configure-qbittorrent --apply --install-app
+```
+
 两条路装出来的是同一个东西。要 macOS 12+ / Python 3.9（系统自带就够），零第三方依赖。
 
 第一次运行会在 `~/.radar/` 里生成 `machine.json`（这台机器是什么）和 `config.json`
@@ -86,7 +92,7 @@ opencode）自动认出来写进 `ai.cmd`——**它自己就是那个 AI**，�
 |---|---|
 | **AI** | 搜索按原词直搜（中文名基本搜不到），安装按 dmg/pkg/zip/exe 的固定套路走。设置页填个 key，或者把 `ai.cmd` 指向本机一个带 terminal 的 CLI（claude / codex / 你自己的），就打开了 |
 | **索引器** | 只用内置的三个直连源（TPB / torrents-csv / RarBg）。有 qBittorrent 的话它自带的搜索插件会被自动发现 |
-| **下载器** | 自动找 qBittorrent / Transmission / Motrix / Folx / Deluge / Vuze；一个都没有就把磁力复制到剪贴板 |
+| **下载器** | 自动找 qBittorrent / Transmission / Motrix / Folx / Deluge / Vuze；一个都没有就把磁力复制到剪贴板。装了 qBittorrent 的话跑一次 `--configure-qbittorrent`，之后递种子是后台请求，不弹窗、不抢焦点 |
 | **wine 层** | 自动找 CrossOver / Whisky / Homebrew wine。都没有就装不了 Windows 版软件，Mac 原生的一样能装 |
 
 ## 三个设计决定

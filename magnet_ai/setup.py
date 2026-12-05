@@ -17,6 +17,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 
 from . import ai
 from . import detect
@@ -139,6 +140,108 @@ def step_ai(apply, cfg, test=False):
     return True
 
 
+# qBittorrent 的配置文件是 Qt 的 INI。只在 [Preferences] 里补缺的键，
+# 别的一个字都不动；改之前先存一份 .bak。
+QB_WANT = {
+    "WebUI\\Enabled": "true",
+    "WebUI\\Port": "8080",
+    "WebUI\\LocalHostAuth": "false",
+    "WebUI\\CSRFProtection": "false",
+    "WebUI\\HostHeaderValidation": "false",
+}
+
+
+def _patch_conf(path, want):
+    with open(path, encoding="utf-8", errors="replace") as f:
+        lines = f.read().splitlines()
+    try:
+        i = lines.index("[Preferences]")
+    except ValueError:
+        lines += ["", "[Preferences]"]
+        i = len(lines) - 1
+    end = len(lines)
+    for j in range(i + 1, len(lines)):
+        if lines[j].startswith("["):
+            end = j
+            break
+    changed = []
+    for key, val in want.items():
+        hit = None
+        for j in range(i + 1, end):
+            if lines[j].split("=")[0].strip() == key:
+                hit = j
+                break
+        if hit is not None:
+            if lines[hit].split("=", 1)[1].strip().lower() != val:
+                lines[hit] = "%s=%s" % (key, val)
+                changed.append(key)
+        else:
+            lines.insert(end, "%s=%s" % (key, val))
+            end += 1
+            changed.append(key)
+    if changed:
+        shutil.copy2(path, path + ".bak")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+    return changed
+
+
+def step_qb(apply):
+    """把 qBittorrent 配到「点一下就能收种子」的状态。"""
+    if not providers.downloaders():
+        _say("qBittorrent：没装，先装再配（--install-downloader）")
+        return False
+    if not apply:
+        _say("qBittorrent：--configure-qbittorrent 会打开它的局域网接口（见 README）")
+        return False
+
+    conf = providers.QB_CONF
+    if not os.path.isfile(conf):
+        _say("qBittorrent：还没生成配置（先手动启动它一次，关掉，再跑这条）")
+        return False
+
+    _say("qBittorrent：先退出它再改配置")
+    subprocess.run(["/usr/bin/osascript", "-e", 'quit app "qBittorrent"'],
+                   capture_output=True)
+    time.sleep(1.5)
+    try:
+        changed = _patch_conf(conf, QB_WANT)
+    except OSError as e:
+        _say("   改配置失败：%s" % e)
+        return False
+    _say("   改了 %d 项：%s" % (len(changed), "、".join(changed) or "本来就对"))
+
+    subprocess.run(["/usr/bin/open", "-a", "qBittorrent"], capture_output=True)
+    for _ in range(20):
+        time.sleep(1)
+        v = providers.qb_ready()
+        if v:
+            _say("   起来了：WebUI 在 127.0.0.1:8080（版本 %s）" % v)
+            break
+    else:
+        _say("   WebUI 没起来。手动打开 qBittorrent 一次，再跑这条命令")
+        return False
+
+    eng = os.path.join(os.path.expanduser(
+        "~/Library/Application Support/qBittorrent/nova3/engines"), "jackettless.py")
+    if os.path.isfile(eng):
+        _say("   搜索插件在：%s" % eng)
+    else:
+        _say("   没有搜索插件，搜索会只用内置的三个直连源。")
+        _say("   想更全：把 jackettless.py 放进 %s" % os.path.dirname(eng))
+    return True
+
+
+def step_wine():
+    ws = providers.wines()
+    if not ws:
+        _say("wine 层：没装（只有装 Windows 版程序时才需要 CrossOver / Whisky）")
+        return
+    _say("wine 层：%s" % "、".join(w.get("name") or w.get("id") for w in ws))
+    if any(w.get("id") == "highball" for w in ws):
+        _say("   Highball 只能手动用：它没有命令行，装 exe 得你自己把它拖进去")
+
+
 def step_catalog(apply, cfg, max_per_cat=4):
     if not apply:
         _say("推荐墙：--apply 时会去搜一批 macOS 原生软件（约 2–4 分钟）")
@@ -161,6 +264,8 @@ def main():
     ap.add_argument("--test-ai", action="store_true")
     ap.add_argument("--no-catalog", action="store_true")
     ap.add_argument("--max", type=int, default=4, dest="max_per_cat")
+    ap.add_argument("--configure-qbittorrent", action="store_true",
+                    help="打开 qBittorrent 的局域网接口，之后递种子不再弹窗")
     ap.add_argument("--install-app", action="store_true",
                     help="打成 /Applications/magnet.ai.app（双击就开，不弹终端）")
     a = ap.parse_args()
@@ -174,6 +279,9 @@ def main():
     cfg = ai.load_cfg()
     _say("== 下载器 / AI / 推荐墙 ==")
     step_downloader(a.apply, a.install_downloader)
+    if a.configure_qbittorrent:
+        step_qb(a.apply)
+    step_wine()
     step_ai(a.apply, cfg, a.test_ai)
 
     if a.apply:
@@ -190,9 +298,9 @@ def main():
 
     _say("")
     if a.apply:
-        _say("好了。下一步：./radar   （或者双击 start.command）")
+        _say("好了。下一步：open /Applications/magnet.ai.app  （或者 ./radar）")
     else:
-        _say("这只是体检，什么都没改。确认之后跑：python3 setup.py --apply")
+        _say("这只是体检，什么都没改。确认之后跑：magnet-ai-setup --apply --install-app")
 
 
 if __name__ == "__main__":

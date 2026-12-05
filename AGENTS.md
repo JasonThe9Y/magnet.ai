@@ -44,7 +44,10 @@ From a checkout instead of PyPI: `git clone … && cd magnet.ai` then
 Console scripts: `magnet-ai` (serve), `magnet-ai-mcp` (MCP stdio), `magnet-ai-setup`
 (probe/config), `magnet-ai-app` (rebuild or `--uninstall` the .app).
 
-`--install-downloader` additionally runs `brew install --cask qbittorrent`. **Ask the user
+`--install-downloader` additionally runs `brew install --cask qbittorrent`.
+`--configure-qbittorrent` enables qBittorrent's local WebUI (127.0.0.1:8080, localhost auth
+off) so magnets are handed off over HTTP instead of `open magnet:` — it quits the app,
+patches only missing keys in `qBittorrent.conf` (backup: `.bak`), and reopens it. **Ask the user
 before running it** — it writes to /Applications. Everything else is user-scoped.
 
 Start it: `open /Applications/magnet.ai.app` (or `./radar`). Service is up when
