@@ -90,3 +90,9 @@ open "/Applications/magnet.ai.app"
 - 点下载：交给本机下载器；一个都没有就复制磁力到剪贴板。
 - 已经下好的文件夹：页面上走「AI 智能安装」，它会进文件夹看清结构，一步步装，
   装成功了记住这套手法。GUI 向导类的安装器仍然要用户自己点「下一步」。
+
+## 如果你自己是支持 MCP 的客户端
+
+不用读上面那一堆，直接把这个仓库的 `mcp.py` 挂进配置，用它的四个工具：
+`search_resources` / `add_to_downloader` / `install_folder` / `machine_info`。
+做法和网页版完全一样，只是不用起服务。

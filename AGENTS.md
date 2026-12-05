@@ -65,6 +65,18 @@ Start it: `open /Applications/magnet.ai.app` (or `./radar`). Service is up when
 (CrossOver / Whisky / wine) sets it. `downloader` likewise (qBittorrent / Transmission /
 Motrix / Folx / Deluge / Vuze), and an empty downloader means "copy the magnet instead".
 
+## MCP form
+
+`mcp.py` is a stdio MCP server over the same code — no dependencies, one file.
+
+```json
+{"mcpServers": {"magnet-ai": {"command": "python3", "args": ["/abs/path/magnet.ai/mcp.py"]}}}
+```
+
+Tools: `search_resources(query, limit, cat)`, `add_to_downloader(magnet)`,
+`install_folder(path, label, apply)`, `machine_info()`. Prefer these over shelling out to
+the HTTP API; both write the same `~/.radar/` state.
+
 ## Skill form
 
 `SKILL.md` in this repo is the agent-facing runbook (Claude-style skill). Read it if you

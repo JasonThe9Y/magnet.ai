@@ -41,6 +41,29 @@ gemini / opencode）自动认出来，写进 `ai.cmd`——**它自己就是那�
 
 想开机会自己起来：系统设置 → 通用 → 登录项 → 加 `magnet.ai`。
 
+## 给 agent 用（MCP）
+
+它同时是个 MCP server，一个文件，没有依赖。在 Claude Desktop / Cursor 的配置里加三行：
+
+```json
+{
+  "mcpServers": {
+    "magnet-ai": { "command": "python3", "args": ["/绝对路径/magnet.ai/mcp.py"] }
+  }
+}
+```
+
+给 agent 的工具：
+
+| 工具 | 干什么 |
+|---|---|
+| `search_resources` | 一句话进，排好序的磁力列表出（含做种数、体积、这台机器能不能跑） |
+| `add_to_downloader` | 把磁力交给本机下载器 |
+| `install_folder` | 传一个下载好的文件夹，出安装步骤；`apply=true` 才真的动手 |
+| `machine_info` | 这台机器是什么，用来回答「我这台能不能跑」 |
+
+用 agent 的时候你不需要打开网页——它在后台跑，agent 调它。
+
 ## 四样东西，不配也能跑（但会素）
 
 | 要配的 | 不配会怎样 |
