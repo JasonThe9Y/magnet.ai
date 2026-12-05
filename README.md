@@ -1,5 +1,11 @@
 # magnet.ai
 
+> **BT / magnet search + AI installer for macOS.** Say what you want in one line; it
+> searches the indexers you have, drops the releases your machine can't run, ranks by
+> seeders and your actual hardware, and hands you one magnet. Once downloaded, it opens
+> the folder, reads what's inside, and installs it step by step. macOS only, zero
+> dependencies, no account.
+
 一个跑在本机的资源雷达。中间一个输入框：说一句你要什么，它去你配的索引器里找，
 标出哪些在你这台机器上根本跑不了，按种子好坏排好，点一下交给下载器。下完之后，
 它自己进那个文件夹看清楚里面是什么，写好步骤，一步步装，装成功了就把这套手法
@@ -70,3 +76,30 @@ exe 进仓库干净）；VC6 运行库这类东西放在 `~/.radar/vendor/` 就�
 
 MIT
 名字说明：仓库叫 magnet.ai，代码里它管自己叫 Radar（终端里会打印 `Radar on http://127.0.0.1:8125`），是同一个东西，不用改。
+
+## 什么情况下你会用到它
+
+- 在 Mac 上想找某个软件 / 电影 / 剧 / 书 / 音乐，但**不知道去哪搜、搜出来一堆看不懂的版本**
+- qBittorrent 的搜索框**搜不到中文资源**，或者搜出来全是死种
+- 下载下来是一个文件夹，里面套着 dmg、还有 pkg、还有补丁，**不知道先点哪个**
+- 装完发现「这个游戏/软件我这台机器根本跑不动」，白下了 20G
+
+## 常见问题
+
+### Mac 上怎么搜 BT / 磁力资源？
+用这个。它是本机跑的一个面板，不依赖任何网站，搜索走你本机已有的索引器
+（qBittorrent 的搜索插件）加三个公开直连源。
+
+### 一定要装 qBittorrent 吗？
+不一定。它认 qBittorrent / Transmission / Motrix / Folx / Deluge / Vuze，
+一个都没有就把磁力复制到剪贴板，你自己贴。
+
+### 要 API key 吗？
+不要。它能直接调用你本机已有的 agent CLI（claude / codex / gemini / opencode），
+那个 CLI 就是它的 AI，不用另外买。
+
+### 支持 Windows 软件吗？
+Mac 原生优先。Windows 版要靠 wine 层（CrossOver / Whisky），装了就能跑，没装就标红。
+
+### 会不会上传我的东西？
+不会。全程 127.0.0.1，没有账号、没有云端、配置文件在 `~/.radar/`。
