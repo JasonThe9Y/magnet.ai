@@ -11,20 +11,28 @@
 
 ```bash
 git clone https://github.com/Kmrnn9888/magnet.ai && cd magnet.ai
-python3 server.py
+python3 setup.py            # 体检：这台机器缺什么，只读不写
+python3 setup.py --apply    # 写配置 + 建推荐墙（2–4 分钟）
+./radar                     # 起服务，端口一通自己开页面
 ```
 
-然后打开 <http://127.0.0.1:8125>。只需要 macOS + Python 3.9（系统自带的就够），
+不需要命令行也行：双击 `start.command`。要的是 macOS + Python 3.9（系统自带就够），
 没有第三方依赖。
 
-想让它开机就在，把仓库里那个 `radar` 脚本做成 app，或者自己写个 launchd。
+**更好用的方式是让你的 agent 做。** 仓库里的 `SKILL.md` 就是写给它的：先体检、
+再问你一句要不要装下载器、把 `ai.cmd` 指到它自己、顺手把推荐墙搜满。你把仓库丢给
+它，它自己就配完了。
+
 第一次运行会在 `~/.radar/` 里生成 `machine.json`（这台机器是什么）和
-`config.json`（你的设置）。
+`config.json`（你的设置）。`setup.py` 会把本机的 agent CLI（claude / codex /
+gemini / opencode）自动认出来，写进 `ai.cmd`——**它自己就是那个 AI**，不用另外买 key。
 
-首页那面「推荐」墙一开始是空的，因为仓库里不带内容。想要就把 `catalog.py` 跑一遍：
-它拿你配的源给清单里每个标题找一条最健康的种子，生成 `catalog.json`，只留在你本地。
+首页那面「推荐」墙是 `setup.py` 搜出来的，仓库里不带内容。都是 macOS 原生的
+（.dmg / .pkg），.exe 会被过滤掉。版本可能偏旧，那是公开源上的现状，要最新版请去官网。
 
-## 四样东西，都可以不配
+想让它开机就在，把 `radar` 脚本做成 app，或者自己写个 launchd。
+
+## 四样东西，不配也能跑（但会素）
 
 | 要配的 | 不配会怎样 |
 |---|---|
