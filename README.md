@@ -10,7 +10,7 @@
 ## 跑起来
 
 ```bash
-git clone https://github.com/<you>/radar && cd radar
+git clone https://github.com/Kmrnn9888/magnet.ai && cd magnet.ai
 python3 server.py
 ```
 
