@@ -1,0 +1,10 @@
+# 本机状态与生成物，不进仓库
+data/
+config.json
+catalog.json
+essentials.json
+learned.json
+machine.json
+*.log
+__pycache__/
+.DS_Store

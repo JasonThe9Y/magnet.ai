@@ -1,0 +1,8 @@
+#!/bin/sh
+# Radar 启动器：没有 python3 就直说，server 挂了不留后台幽灵进程
+set -e
+DIR=$(cd "$(dirname "$0")" && pwd)
+PY=/usr/bin/python3
+[ -x "$PY" ] || PY=$(command -v python3) || {
+  echo "需要 python3：先装 Xcode 命令行工具（xcode-select --install）" >&2; exit 1; }
+exec "$PY" "$DIR/server.py"
