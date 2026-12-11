@@ -96,8 +96,10 @@ def _parse_size(s):
         return 0
     v = float(m.group(1))
     u = m.group(2)
-    if u == "GB": return int(v * 1024 ** 3)
-    if u == "MB": return int(v * 1024 ** 2)
+    if u == "GB":
+        return int(v * 1024 ** 3)
+    if u == "MB":
+        return int(v * 1024 ** 2)
     return int(v * 1024)
 
 
