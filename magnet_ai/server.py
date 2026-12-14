@@ -304,7 +304,7 @@ def sse_events(q, sid="", fresh=False):
         if (cfg.get("sources") or {}).get("netdisk", True) else []
     rows = search.search(_merge_queries([q], pl["queries"]), pl.get("cat") or "all", limit=120)
     rules.annotate(rows)
-    yield ev({"stage": "rows", "n": len(rows) + len(disk), "bt": len(rows), "quark": len(disk)})
+    yield ev({"stage": "rows", "n": len(rows) + len(disk), "bt": len(rows), "netdisk": len(disk)})
     if not rows and not disk:
         payload = {"kind": "search", "q": q, "queries": pl["queries"], "cat": pl.get("cat"),
                    "want": pl.get("want"), "note": "BT 索引和夸克分享里都没这条资源。",

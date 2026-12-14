@@ -1,15 +1,18 @@
-"""Netdisk leg: 夸克网盘公开分享搜索。
+"""Netdisk leg: 多网盘公开分享搜索。
 
 两路并发，任一命中就行：
-  1. PanSou docker（http://127.0.0.1:8085/api/search）——聚合 40+ 插件和 TG 频道，
-     是主力源；容器起不来就跳过。
+  1. PanSou docker（http://127.0.0.1:8085/api/search）——聚合 111 个频道和 TG 频道，
+     是主力源；支持 quark / baidu / aliyun / 115 / weiyun / xunlei / lanzou 等 10+ 网盘，
+     默认全开，可以用 sources.netdisk.clouds 配置裁剪。容器起不来就跳过。
   2. 本地 OpenListCinema 库（~/OpenListCinema/library.json）——自己攒的 4K 影院，
      先查它，命中的结果和 PanSou 一起返回。
 
 结果 schema 和 torrent rows 完全对齐（加 url/cloud 字段），前端和 judge
 都不用单独处理：
     {ih, name, url, password, size, seeds, leech, magnet, engine, date,
-     note, cloud: "quark", verdict: "quark", ...}
+     cloud, verdict="disk", note, images, source, ...}
+seeds 重新定义为可信度分：80=正片可用 / 60=普通 / 20=非正片（OST/花絮），
+judge_disk prompt 明确说明不能和 BT seeds 直接比。
 """
 import concurrent.futures as cf
 import json
@@ -19,11 +22,66 @@ import time
 import urllib.parse
 import urllib.request
 
+# ------------------------------------------------------------------ 配置 ------------------------------------------------------------------
+
+# PanSou 已知支持的所有网盘类型（可按需裁剪，GitHub 版默认全开）
+ALL_CLOUDS = [
+    "quark",        # 夸克
+    "baidu",        # 百度
+    "aliyun",       # 阿里
+    "115",          # 115
+    "weiyun",       # 腾讯微云
+    "xunlei",       # 迅雷
+    "lanzou",       # 蓝奏云
+    "uc",           # UC
+    "ctpano",       # 天翼
+    "jianguoyun",   # 坚果云
+    "migu",         # 移动咪咕
+    "yundian",      # 联通沃云
+    "xiaomi",       # 小米云
+    "thunder",      # 迅雷云盘
+]
+# cloud → 中文名（前端标签/engine 字段用）
+CLOUD_CN = {
+    "quark": "夸克", "baidu": "百度", "aliyun": "阿里", "115": "115",
+    "weiyun": "微云", "xunlei": "迅雷", "lanzou": "蓝奏", "uc": "UC",
+    "ctpano": "天翼", "jianguoyun": "坚果", "migu": "咪咕",
+    "yundian": "沃云", "xiaomi": "小米", "thunder": "迅雷云",
+}
+# cloud → URL 域名正则（用来从分享链接提取 ih / 做快速识别）
+_CLOUD_URL_RES = {
+    "quark":  re.compile(r"pan\.quark\.cn"),
+    "baidu":  re.compile(r"(?:pan|disk)\.baidu\.com|yun\.baidu\.com"),
+    "aliyun": re.compile(r"(?:alipan|pan)\.com|drive\.alipan\.com"),
+    "115":    re.compile(r"(?:115|115cdn)\.com"),
+    "weiyun": re.compile(r"pan\.weiyun\.com"),
+    "xunlei": re.compile(r"pan\.xunlei\.com"),
+    "lanzou": re.compile(r"lanzou[A-Za-z]*\.com"),
+    "uc":     re.compile(r"pan\.uc\.cn"),
+    "ctpano": re.compile(r"pan\.ctyun\.cn"),
+    "jianguoyun": re.compile(r"pan\.jianguoyun\.com"),
+    "migu":   re.compile(r"pan\.migucloud\.com"),
+    "yundian": re.compile(r"pan\.woyun\.com"),
+    "xiaomi": re.compile(r"pan\.mi\.com"),
+    "thunder": re.compile(r"pan\.thunder\.com"),
+}
+
 LIB = os.path.expanduser("~/OpenListCinema/library.json")
 PANSOU_URL = "http://127.0.0.1:8085"
 PANSOU_TIMEOUT = 22
 CACHE = {"mtime": 0.0, "items": []}
-_URL_RE = re.compile(r"pan\.quark\.cn/s/([a-f0-9]+)")
+
+
+def enabled_clouds(cfg=None):
+    """从 config 取允许的网盘类型，默认全开。
+
+    config 示例: {"sources": {"netdisk": {"clouds": ["quark","baidu","aliyun"]}}}
+    """
+    clouds = (((cfg or {}).get("sources") or {}).get("netdisk") or {}).get("clouds")
+    if clouds:
+        # 用户配置了 → 只保留 PanSou 能识别的类型
+        return [c for c in clouds if c in ALL_CLOUDS]
+    return list(ALL_CLOUDS)
 
 
 # ------------------------------------------------------------------ 本地库 ------------------------------------------------------------------
@@ -48,7 +106,7 @@ def _norm(s):
 
 
 def _local_rows(queries):
-    """Match titles / original_title / filenames against any query."""
+    """本地 OpenListCinema 库只有夸克源（自己攒的），保留 cloud=quark 即可。"""
     its = items()
     if not its:
         return []
@@ -77,11 +135,11 @@ def _local_rows(queries):
             "name": title,
             "url": "", "password": "",
             "size": it.get("total") or 0,
-            "seeds": 50, "leech": 0,
+            "seeds": 80, "leech": 0,
             "magnet": "",
-            "engine": "夸克库",
+            "engine": CLOUD_CN.get("quark", "夸克") + "库",
             "date": "",
-            "cloud": "quark", "verdict": "quark",
+            "cloud": "quark", "verdict": "disk",
             "year": it.get("year"),
             "tags": (it.get("tags") or [])[:4],
             "rating": it.get("rating"),
@@ -103,10 +161,33 @@ def _pansou_alive():
         return False
 
 
-def _pansou_search(q, limit=20):
+def _classify_seeds(name):
+    """从标题判断可信度分：80=正片 / 60=普通 / 20=非正片（OST/花絮/壁纸）。"""
+    n = name.lower()
+    if any(k in n for k in ["season", "全集", "全集", "全x集", "全季", "complete",
+                            "season 1", "season 2", "s01", "s02", "s03", "s04"]):
+        return 80
+    if any(k in n for k in ["soundtrack", "ost", "原声带", "花絮", "bts", "壁纸",
+                            "wallpaper", "flac", "mp3", "m4a"]):
+        return 20
+    return 60
+
+
+def _guess_cloud(url):
+    """从分享链接识别网盘类型，识别不出来返回 'unknown'。"""
+    if not url:
+        return "unknown"
+    for cloud, rx in _CLOUD_URL_RES.items():
+        if rx.search(url):
+            return cloud
+    return "unknown"
+
+
+def _pansou_search(q, clouds, limit=30):
     try:
-        url = ("%s/api/search?kw=%s&cloud_types=quark&limit=%d"
-               % (PANSOU_URL, urllib.parse.quote(q), limit))
+        ct = ",".join(clouds)
+        url = ("%s/api/search?kw=%s&cloud_types=%s&limit=%d"
+               % (PANSOU_URL, urllib.parse.quote(q), urllib.parse.quote(ct), limit))
         with urllib.request.urlopen(url, timeout=PANSOU_TIMEOUT) as r:
             data = json.loads(r.read().decode("utf-8", "ignore"))
     except (OSError, urllib.error.URLError, ValueError):
@@ -114,52 +195,46 @@ def _pansou_search(q, limit=20):
     if data.get("code") != 0:
         return []
     merged = (data.get("data") or {}).get("merged_by_type") or {}
-    quark = merged.get("quark") or []
     rows = []
-    for it in quark:
-        url = it.get("url") or ""
-        ih_m = _URL_RE.search(url)
-        ih = ih_m.group(1) if ih_m else ("q-" + str(hash(url))[:10])
-        name = (it.get("note") or url)[:120]
-        # PanSou 给的 datetime 是源平台发布日期，不是爬取日期，
-        # 不能用它算"新鲜度"。改用标题判断：
-        #   正片（含 Season/全集/S01-Sxx/全x集）→ 种子分 80
-        #   非正片（原声带/花絮/壁纸）→ 种子分 20
-        n = name.lower()
-        if any(k in n for k in ["season", "s0", "s1", "s2", "s3", "s4", "全集", "全"]):
-            seeds = 80       # 正片：让 agent 觉得"靠谱、值得考虑"
-        elif any(k in n for k in ["soundtrack", "原声带", "ost", "花絮", "壁纸", "flac", "mp3"]):
-            seeds = 20       # 非正片：低种子，agent 自动跳过
-        else:
-            seeds = 60       # 其他：中等
-        rows.append({
-            "ih": ih,
-            "name": (it.get("note") or url)[:120],
-            "url": url,
-            "password": it.get("password") or "",
-            "size": 0,
-            "seeds": seeds,
-            "leech": 0,
-            "magnet": "",
-            "engine": "夸克",
-            "date": it.get("datetime") or "",
-            "cloud": "quark", "verdict": "quark",
-            "note": (it.get("note") or "")[:120],
-            "images": it.get("images") or [],
-            "source": it.get("source") or "",
-        })
+    # merged_by_type 的 key 就是 cloud 类型（quark / baidu / aliyun ...）
+    for cloud_key, items in merged.items():
+        if clouds and cloud_key not in clouds:
+            continue
+        cloud = cloud_key if cloud_key in ALL_CLOUDS else _guess_cloud((items or [{}])[0].get("url", ""))
+        cn = CLOUD_CN.get(cloud, cloud)
+        for it in items:
+            u = it.get("url") or ""
+            ih_src = u or it.get("note") or it.get("password") or it.get("source") or ""
+            ih = str(hash(ih_src))[:16] if ih_src else (cloud + "-unknown")
+            name = (it.get("note") or u)[:120]
+            rows.append({
+                "ih": ih,
+                "name": name,
+                "url": u,
+                "password": it.get("password") or "",
+                "size": 0,
+                "seeds": _classify_seeds(name),
+                "leech": 0,
+                "magnet": "",
+                "engine": cn,
+                "date": it.get("datetime") or "",
+                "cloud": cloud, "verdict": "disk",
+                "note": (it.get("note") or "")[:120],
+                "images": it.get("images") or [],
+                "source": it.get("source") or "",
+            })
     return rows
 
 
 # ------------------------------------------------------------------ 汇总 ------------------------------------------------------------------
 
 def _dedup(rows):
-    """按夸克分享 ID 去重（同一条分享会被多个插件爬回来）。"""
+    """按 (cloud, url) 去重（同一条分享会被多个插件爬回来）。"""
     seen, out = {}, []
     for r in rows:
-        k = r.get("ih") or r.get("url") or r.get("name")
-        if k and k not in seen:
-            seen[k] = r
+        key = (r.get("cloud"), r.get("url"), r.get("name", "")[:40])
+        if key not in seen:
+            seen[key] = True
             out.append(r)
     return out
 
@@ -175,16 +250,12 @@ def _filter_queries(qs):
         q = q.strip()
         if not q:
             continue
-        # 纯年份：agent 常把作品首播年份当成独立 query
         if re.match(r"^\d{4}$", q):
-            continue
-        # 太长句：agent 的 want 描述不是搜索词
+            continue                       # 纯年份（agent 常把首播年份当独立 query）
         if len(q) > 25:
-            continue
-        # 短 query：如果含中文就放行（中文短词有效），纯英文/数字 <3 字跳过
-        if len(q) < 3:
-            if not re.search(r"[\u4e00-\u9fff]", q):
-                continue
+            continue                       # 太长句（agent 的 want 描述）
+        if len(q) < 3 and not re.search(r"[\u4e00-\u9fff]", q):
+            continue                       # 英文/数字 <3 字跳过
         out.append(q)
     return out
 
@@ -200,41 +271,40 @@ def _title_match(title, queries):
         nq = _norm(q)
         if len(nq) < 2:
             continue
-        # 英文按空格切 token，中文按整词匹配
         if " " in nq:
             tokens = nq.split()
             if any(t in nt for t in tokens if len(t) >= 2):
                 return True
-        else:
-            if nq in nt:
-                return True
+        elif nq in nt:
+            return True
     return False
 
 
-def search(queries, limit=15):
-    """两路并发查夸克，合并去重后返回最多 limit 条。
+def search(queries, limit=30, cfg=None):
+    """两路并发查所有网盘，合并去重后返回最多 limit 条。
 
-    返回 schema 完全对齐 torrent rows（多 url/password/cloud 字段），
-    server.py 的 judge 管线和前端 rcard() 都能直接用。
+    返回 schema 完全对齐 torrent rows（多 url/password/cloud/verdict="disk"），
+    server.py 的 judge 管线和前端都能直接用。
+    clouds 参数可以裁剪启用哪些网盘类型，默认全开。
     """
     raw = [q.strip() for q in (queries or []) if q and q.strip()]
     qs = _filter_queries(raw)
     if not qs:
         return []
 
+    clouds = enabled_clouds(cfg)
     pansou_ok = _pansou_alive()
 
     with cf.ThreadPoolExecutor(max_workers=2) as ex:
         fut_local = ex.submit(_local_rows, qs)
         fut_pan = ex.submit(
-            lambda: [r for sub in (_pansou_search(q, limit=8) for q in qs) for r in sub]
+            lambda: [r for sub in (_pansou_search(q, clouds, limit=10) for q in qs) for r in sub]
             if pansou_ok else [])
         local = fut_local.result()
         pan_rows = fut_pan.result()
 
-    # 结果级过滤：标题和有效 query 至少沾边，否则是 PanSou 的噪音
     pan_rows = [r for r in pan_rows if _title_match(r.get("name", ""), qs)]
 
     out = _dedup(pan_rows + local)
-    out.sort(key=lambda r: -r.get("seeds", 0))
+    out.sort(key=lambda r: (-r.get("seeds", 0), r.get("cloud", "")))
     return out[:limit]
