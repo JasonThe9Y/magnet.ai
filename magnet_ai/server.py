@@ -21,7 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = paths.data_dir()
 DB = paths.db_path()
 DOWNLOADS = os.path.expanduser("~/Downloads")
-PORT = 8125
+PORT = 8126   # 8125 被 ~/OpenListCinema 的影院占着
 CACHE_TTL = 6 * 3600
 
 
@@ -299,15 +299,15 @@ def sse_events(q, sid="", fresh=False):
     yield ev({"stage": "plan_done", "queries": pl["queries"], "cat": pl.get("cat"),
               "carry": bool(pl.get("carry")),
               "carry_from": pl["subject"] if pl.get("carry") else ""})
-    yield ev({"stage": "search", "text": "在索引里翻"})
+    yield ev({"stage": "search", "text": "BT 索引 + 夸克公开分享"})
     disk = netdisk.search(pl["queries"] + [pl.get("want") or ""]) \
-        if (cfg.get("sources") or {}).get("netdisk") else []
-    rows = search.search(pl["queries"], pl.get("cat") or "all")
+        if (cfg.get("sources") or {}).get("netdisk", True) else []
+    rows = search.search(_merge_queries([q], pl["queries"]), pl.get("cat") or "all", limit=120)
     rules.annotate(rows)
-    yield ev({"stage": "rows", "n": len(rows) + len(disk)})
+    yield ev({"stage": "rows", "n": len(rows) + len(disk), "bt": len(rows), "quark": len(disk)})
     if not rows and not disk:
         payload = {"kind": "search", "q": q, "queries": pl["queries"], "cat": pl.get("cat"),
-                   "want": pl.get("want"), "note": "索引里没有这条资源。",
+                   "want": pl.get("want"), "note": "BT 索引和夸克分享里都没这条资源。",
                    "rows": [], "disk": [], "took": round(time.time() - t0, 1),
                    "carry": bool(pl.get("carry")), "subject": pl["subject"]}
         remember(sid, "user", q)
@@ -316,38 +316,36 @@ def sse_events(q, sid="", fresh=False):
         yield ev({"stage": "done", "payload": payload})
         maybe_fold(sid, cfg)
         return
-    if not rows and disk:
-        payload = {"kind": "search", "q": q, "queries": pl["queries"], "cat": pl.get("cat"),
-                   "want": pl.get("want"), "rows": [], "disk": disk[:8],
-                   "note": "索引里没有，但你的网盘库里有 %d 条。" % len(disk),
-                   "took": round(time.time() - t0, 1),
-                   "carry": bool(pl.get("carry")), "subject": pl["subject"]}
-        remember(sid, "user", q)
-        remember(sid, "assistant", payload["note"])
-        sess_save(sid, pl["subject"], pl.get("want") or q, pl["queries"], pl.get("cat"))
-        yield ev({"stage": "done", "payload": payload})
-        maybe_fold(sid, cfg)
-        return
-    yield ev({"stage": "judge", "text": "挑能用的"})
-    ai_out = ai.judge(pl.get("want") or q, rows, cfg)
-    rank = {p["ih"]: p for p in ai_out.get("picks") or []}
+    # 两路独立 judge，互不干扰
+    yield ev({"stage": "judge", "text": "AI 分别挑 BT 和夸克"})
+    bt_out = ai.judge_bt(pl.get("want") or q, rows, cfg)
+    dk_out = ai.judge_disk(pl.get("want") or q, disk, cfg) if disk else {"note": "", "picks": []}
+    bt_rank = {p["ih"]: p for p in bt_out.get("picks") or []}
     for r in rows:
-        p = rank.get(r["ih"])
+        p = bt_rank.get(r["ih"])
         r["pick"] = bool(p)
-        if p:
-            r["ai_reason"] = p["r"]
+        if p: r["ai_reason"] = p["r"]
+    dk_rank = {p["ih"]: p for p in dk_out.get("picks") or []}
+    for r in disk:
+        p = dk_rank.get(r["ih"])
+        r["pick"] = bool(p)
+        if p: r["ai_reason"] = p["r"]
     rows.sort(key=lambda r: (not r.get("pick"), -r.get("seeds", 0)))
+    disk.sort(key=lambda r: (not r.get("pick"), -r.get("seeds", 0)))
     payload = {
         "kind": "search",
         "q": q, "queries": pl["queries"], "cat": pl.get("cat"), "want": pl.get("want"),
-        "note": ai_out.get("note") or "", "rows": rows[:60], "disk": disk[:8],
+        "note_bt": bt_out.get("note") or "",
+        "note_disk": dk_out.get("note") or "",
+        "rows": rows[:120], "disk": disk[:15],
         "took": round(time.time() - t0, 1),
         "carry": bool(pl.get("carry")), "subject": pl["subject"],
-        "ai_fallback": bool(pl.get("fallback") or ai_out.get("fallback")),
+        "ai_fallback": bool(bt_out.get("fallback") or dk_out.get("fallback")),
     }
     cache_put(ckey, payload)
     remember(sid, "user", q)
-    remember(sid, "assistant", "找到 %d 条：%s" % (len(rows), payload["note"][:80]))
+    remember(sid, "assistant", "找到 %d BT + %d 夸克：%s" % (
+        len(rows), len(disk), (bt_out.get("note") or "")[:60]))
     sess_save(sid, pl["subject"], pl.get("want") or q, pl["queries"], pl.get("cat"))
     yield ev({"stage": "done", "payload": payload})
     maybe_fold(sid, cfg)
@@ -554,21 +552,36 @@ def do_search(q):
     cfg = ai.load_cfg()
     t0 = time.time()
     pl = ai.plan(q, cfg)
-    rows = search.search(pl["queries"], pl.get("cat") or "all")
+    rows = search.search(_merge_queries([q], pl["queries"]), pl.get("cat") or "all", limit=120)
     rules.annotate(rows)
-    ai_out = ai.judge(pl.get("want") or q, rows, cfg)
-    rank = {p["ih"]: p for p in ai_out.get("picks") or []}
+    disk = netdisk.search(pl["queries"] + [pl.get("want") or ""]) \
+        if (cfg.get("sources") or {}).get("netdisk", True) else []
+    # —— 两路独立 judge，互不干扰 ——
+    bt_out = ai.judge_bt(pl.get("want") or q, rows, cfg)
+    dk_out = ai.judge_disk(pl.get("want") or q, disk, cfg) if disk else {"note": "", "picks": []}
+    # 各自标记 picks
+    bt_rank = {p["ih"]: p for p in bt_out.get("picks") or []}
     for r in rows:
-        p = rank.get(r["ih"])
+        p = bt_rank.get(r["ih"])
+        r["pick"] = bool(p)
+        if p:
+            r["ai_reason"] = p["r"]
+    dk_rank = {p["ih"]: p for p in dk_out.get("picks") or []}
+    for r in disk:
+        p = dk_rank.get(r["ih"])
         r["pick"] = bool(p)
         if p:
             r["ai_reason"] = p["r"]
     rows.sort(key=lambda r: (not r.get("pick"), -r.get("seeds", 0)))
+    disk.sort(key=lambda r: (not r.get("pick"), -r.get("seeds", 0)))
     payload = {
+        "kind": "search",
         "q": q, "queries": pl["queries"], "cat": pl.get("cat"), "want": pl.get("want"),
-        "note": ai_out.get("note") or "", "rows": rows[:60],
+        "note_bt": bt_out.get("note") or "",
+        "note_disk": dk_out.get("note") or "",
+        "rows": rows[:120], "disk": disk[:15],
         "took": round(time.time() - t0, 1),
-        "ai_fallback": bool(pl.get("fallback") or ai_out.get("fallback")),
+        "ai_fallback": bool(bt_out.get("fallback") or dk_out.get("fallback")),
     }
     cache_put(q, payload)
     return payload
@@ -588,6 +601,18 @@ def main():
             bootstrap.run()
 
     threading.Thread(target=_boot, daemon=True).start()
+
+    # 索引不能只靠你搜过的东西：每次起服务顺手把 apibay 的榜单收一遍（几分钟，不阻塞页面）
+    def _sweep_forever():
+        while True:
+            try:
+                from . import indexer
+                indexer.sweep()
+            except Exception:  # noqa: BLE001
+                pass
+            time.sleep(CACHE_TTL)
+
+    threading.Thread(target=_sweep_forever, daemon=True).start()
     threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()
 

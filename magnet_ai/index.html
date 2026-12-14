@@ -503,6 +503,18 @@ function rcard(r){
       ${r.desc?`<a href="${esc(r.desc)}" target="_blank">原帖 ↗</a>`:''}<span class="prog"></span></div>
     <div class="bar2"><i></i></div></div>`;
 }
+/* Quark netdisk card — seeds 是可信度分：80=正片可用 20=非正片 */
+function qcard(r){
+  const freshText=r.seeds>=60?'⭐ 正片':(r.seeds>=40?'⚠️ 不确定':'⚠️ 非正片');
+  const src=r.source?` · ${esc((r.source.split(':').pop()||'').slice(0,16))}`:'';
+  return `<div class="rcard quark ${r.pick?'pick':''}"><div class="name">${esc(r.name)} <span class="tag" style="background:#1b3a2a;color:#5eead4">夸克</span></div>
+    <div class="l2"><span>${r.url?'<a href="'+esc(r.url)+'" target="_blank" style="color:#5eead4;text-decoration:none">pan.quark.cn ↗</a>':'—'}</span><span>${freshText}${src}</span></div>
+    ${r.password?`<div class="tags"><span class="tag">提取码：<b style="color:#f5b942">${esc(r.password)}</b></span></div>`:''}
+    ${r.ai_reason?`<div class="reason">${esc(r.ai_reason)}</div>`:''}
+    <div class="racts">${r.url?`<a href="${esc(r.url)}" target="_blank"><button>打开分享链接</button></a>`:''}
+      ${r.password?`<button class="ghost" onclick="navigator.clipboard.writeText('${esc(r.password)}');this.textContent='码已复制'">复制提取码</button>`:''}<span class="prog"></span></div>
+    <div class="bar2 quark"><i></i></div></div>`;
+}
 async function ask(text){
   document.body.classList.add('searching');
   const feed=$('#rfeed');
@@ -547,16 +559,26 @@ async function ask(text){
         }
         if(ev.stage==='done'){
           st(3).classList.replace('on','done'); const p=ev.payload;
-          if(p.kind!=='chat') st(3).querySelector('.k').textContent='· '+((p.rows||[]).length)+' 条';
+          const btCount=(p.rows||[]).length, qkCount=(p.disk||[]).length;
+          if(p.kind!=='chat') st(3).querySelector('.k').textContent='· '+btCount+' BT · '+qkCount+' 夸克';
           if(p.kind==='chat') out.insertAdjacentHTML('beforeend',`<div class="reply">${md(p.text)}</div>`);
           else{
-            if(p.note) out.insertAdjacentHTML('beforeend',`<div id="note"><b>结论</b>${esc(p.note)}</div>`);
-            const dead = /没有|没找|不推荐|不存在/.test(p.note||'');
-            out.insertAdjacentHTML('beforeend',`<div class="meta">${(p.rows||[]).length} 条 · ${p.took}s${p.cached?' · 缓存':''}${dead?'':(p.rows||[]).length?' · 左右滑动看更多':''}</div>`);
-            if(dead) {}
-            else if((p.rows||[]).length){ out.insertAdjacentHTML('beforeend','<div class="hscroll">'+p.rows.map(rcard).join('')+'</div>');
-              const hs=out.querySelectorAll('.hscroll'); if(hs.length) hs[hs.length-1].scrollLeft=0; }
-            else out.insertAdjacentHTML('beforeend','<div class="meta">BT 索引器里没有这条资源。</div>');
+            out.insertAdjacentHTML('beforeend',`<div class="meta">${btCount} BT + ${qkCount} 夸克 · ${p.took}s${p.cached?' · 缓存':''}</div>`);
+            if((p.disk||[]).length){
+              const noteD=p.note_disk?`<div id="note"><b>网盘</b>${esc(p.note_disk)}</div>`:'';
+              out.insertAdjacentHTML('beforeend','<h4 style="margin:14px 0 6px;color:#5eead4">🔹 夸克网盘分享</h4>'+noteD+
+                '<div class="hscroll">'+p.disk.map(qcard).join('')+'</div>');
+              const hs=out.querySelectorAll('.hscroll'); if(hs.length) hs[hs.length-1].scrollLeft=0;
+            }
+            if((p.rows||[]).length){
+              const noteB=p.note_bt?`<div id="note"><b>BT</b>${esc(p.note_bt)}</div>`:'';
+              out.insertAdjacentHTML('beforeend','<h4 style="margin:14px 0 6px;color:var(--dim)">⚡ BT / 磁力</h4>'+noteB+
+                '<div class="hscroll">'+p.rows.map(rcard).join('')+'</div>');
+              const hs=out.querySelectorAll('.hscroll'); if(hs.length) hs[hs.length-1].scrollLeft=0;
+            }
+            if(!btCount && !qkCount){
+              out.insertAdjacentHTML('beforeend','<div class="meta">BT 和夸克分享里都没搜到这条资源。</div>');
+            }
           }
           $('#rmeta').textContent=`${p.took}s${p.cached?' · 缓存':''}`;
         }

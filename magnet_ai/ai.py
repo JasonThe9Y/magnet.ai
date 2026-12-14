@@ -26,7 +26,7 @@ DEFAULT = {
         "judge_model": "",
         "cmd": "",
     },
-    "sources": {"engines": "", "netdisk": False},
+    "sources": {"engines": "", "netdisk": True},
     "wine": {"prefer": ""},
     "downloader": {"prefer": "", "cmd": "", "clipboard": True},
 }
@@ -238,22 +238,45 @@ CHAT_PROMPT = """你是 magnet.ai，用户本机的资源助手。回答要短�
 上一轮检索对象：{last}
 用户：{q}"""
 
-JUDGE_PROMPT = """你是下载前的判定员。下面是真实搜到的条目（已由本地规则标注 verdict）。
+# --- 两套独立的 judge，互不干扰 ---
+# BT judge：只看磁力源（seeds 真实 peer 数）
+JUDGE_BT_PROMPT = """你是下载前的判定员。下面是**仅 BT 磁力**真实搜到的条目。
 任务：挑出最多 8 条最值得下的，按优先级排序，给每条一句中文理由（≤30 字）。
-只输出 JSON，不要解释，不要 markdown：
+只输出 JSON，不要解释：
 {{"note":"一句话总结（≤40 字）","picks":[{{"ih":"条目里的 ih","v":"ok|warn|no","r":"理由"}}]}}
 
 规则：
-- 只能引用列表里出现过的 ih，禁止编造条目。
-- 只选与用户要的**同一部作品**的条目；同系列的前作/续作（例如要战地5却给战地3、战地1）算不相关，不要选，也不要当成替代品推荐。
-- 列表里没有同一作品的条目时，picks 返回空数组，并在 note 里直说「没搜到」。
-- verdict=no 的条目除非用户明确要，否则不要选。
+- 只能引用列表里出现过的 ih。
+- 只选与用户要的**同一部作品**的条目；同系列前作/续作算不相关，不要选。
+- 列表里没有同一作品时 picks 返回空数组，note 直说「没搜到」。
+- verdict=no 的条目不要选。
 - 优先种子多、体积合理、画质/版本好的。
 
 用户想要：{want}
 
 条目：
 {rows}"""
+
+# 网盘 judge：只看夸克公开分享（seeds 是可信度分，80=正片 20=非正片）
+JUDGE_DISK_PROMPT = """你是下载前的判定员。下面是**仅夸克网盘公开分享**真实搜到的条目。
+任务：挑出最多 6 条最值得存的分享链接，按优先级排序，给每条一句中文理由（≤30 字）。
+夸克分享链接直接点进、无需下载器；正片直接存，OST/花絮这种非正片跳过。
+只输出 JSON，不要解释：
+{{"note":"一句话总结（≤40 字）","picks":[{{"ih":"条目里的 ih","v":"ok|skip","r":"理由"}}]}}
+
+规则：
+- 只能引用列表里出现过的 ih。
+- 只选与用户要的**同一部作品**的条目；OST/花絮/壁纸/同系列前作续作算不相关，跳过。
+- 列表里没有同一作品时 picks 返回空数组，note 直说「没搜到」。
+- 优先标题最匹配、seeds≥60（正片）的条目。
+
+用户想要：{want}
+
+条目：
+{rows}"""
+
+# 旧 JUDGE_PROMPT 保留但不再使用（留作兼容）
+JUDGE_PROMPT = JUDGE_BT_PROMPT
 
 
 _JUNK_Q = {"target", "placeholder", "example", "query", "search", "keyword",
@@ -350,24 +373,54 @@ def _via_agent_chat(prompt, timeout=300):
     return _run_agent(prompt, uf, timeout)
 
 
-def judge(want, rows, cfg=None, timeout=240):
+def judge_bt(want, rows, cfg=None, timeout=240):
+    """BT 磁力源独立判定——只管种子/体积/版本。"""
     cfg = cfg or load_cfg()
-    slim = [{"ih": r["ih"], "name": r["name"][:110], "gb": round((r.get("size") or 0) / 1e9, 1),
-             "seeds": r.get("seeds"), "verdict": r.get("verdict")} for r in rows[:40]]
+    slim = [{"ih": r["ih"], "name": r["name"][:110],
+             "gb": round((r.get("size") or 0) / 1e9, 1),
+             "seeds": r.get("seeds"), "verdict": r.get("verdict"),
+             "engine": r.get("engine", "")}
+            for r in rows[:40]]
     try:
-        txt = complete(JUDGE_PROMPT.format(want=want, rows=json.dumps(slim, ensure_ascii=False)),
+        txt = complete(JUDGE_BT_PROMPT.format(want=want, rows=json.dumps(slim, ensure_ascii=False)),
                        cfg, timeout=timeout)
     except Exception:  # noqa: BLE001
         return {"note": "", "picks": [], "fallback": True}
     d = _extract_json(txt)
     if not d:
         return {"note": "", "picks": [], "fallback": True}
-    picks = []
-    for p in d.get("picks") or []:
-        ih = str(p.get("ih") or "").strip().lower()
-        if ih:
-            picks.append({"ih": ih, "v": str(p.get("v") or "ok"), "r": str(p.get("r") or "")[:80]})
+    picks = [{"ih": str(p.get("ih") or "").strip().lower(),
+              "v": str(p.get("v") or "ok"), "r": str(p.get("r") or "")[:80]}
+             for p in (d.get("picks") or []) if str(p.get("ih") or "").strip()]
     return {"note": str(d.get("note") or "")[:120], "picks": picks}
+
+
+def judge_disk(want, rows, cfg=None, timeout=180):
+    """夸克网盘独立判定——只管标题匹配/正片 vs OST/花絮。"""
+    cfg = cfg or load_cfg()
+    slim = [{"ih": r["ih"], "name": r.get("name", "")[:110],
+             "seeds": r.get("seeds", 0),     # 可信度分：80=正片 20=非正片
+             "has_pwd": bool(r.get("password"))}
+            for r in rows[:40]]
+    if not slim:
+        return {"note": "没搜到夸克分享", "picks": []}
+    try:
+        txt = complete(JUDGE_DISK_PROMPT.format(want=want, rows=json.dumps(slim, ensure_ascii=False)),
+                       cfg, timeout=timeout)
+    except Exception:  # noqa: BLE001
+        return {"note": "", "picks": [], "fallback": True}
+    d = _extract_json(txt)
+    if not d:
+        return {"note": "", "picks": [], "fallback": True}
+    picks = [{"ih": str(p.get("ih") or "").strip().lower(),
+              "v": str(p.get("v") or "ok"), "r": str(p.get("r") or "")[:80]}
+             for p in (d.get("picks") or []) if str(p.get("ih") or "").strip()]
+    return {"note": str(d.get("note") or "")[:120], "picks": picks}
+
+
+# 旧 judge 保留但转发给 judge_bt（兼容调用方）
+def judge(want, rows, cfg=None, timeout=240):
+    return judge_bt(want, rows, cfg, timeout)
 
 
 def test(cfg=None):
